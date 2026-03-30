@@ -1,15 +1,16 @@
-"""Stats API endpoint — dashboard statistics."""
+"""Stats API endpoint — dashboard statistics and freshness analytics."""
 
 from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from src.auth import get_current_user
 from src.database import get_db
-from src.models import StatsResponse
+from src.models import FreshnessReport, ObjectResponse, StatsResponse
+from src.api.objects import _object_row_to_response
 
 logger = logging.getLogger("anvaya.api.stats")
 
@@ -125,3 +126,83 @@ async def get_stats(
         daily_counts=daily_counts,
         recent_activity=recent_activity,
     )
+
+
+@router.get("/analytics/freshness", response_model=FreshnessReport)
+async def freshness_analytics(
+    _user: str | None = Depends(get_current_user),
+) -> FreshnessReport:
+    """Return knowledge freshness analytics across all objects."""
+    db = await get_db()
+
+    # Total objects
+    total_row = await db.execute_fetchall(
+        "SELECT COUNT(*) as cnt FROM objects WHERE deleted_at IS NULL"
+    )
+    total_objects = total_row[0]["cnt"]
+
+    if total_objects == 0:
+        return FreshnessReport()
+
+    # Fresh (>= 0.7), aging (0.3-0.7), stale (< 0.3)
+    fresh_row = await db.execute_fetchall(
+        "SELECT COUNT(*) as cnt FROM objects WHERE deleted_at IS NULL AND freshness >= 0.7"
+    )
+    fresh_count = fresh_row[0]["cnt"]
+
+    stale_row = await db.execute_fetchall(
+        "SELECT COUNT(*) as cnt FROM objects WHERE deleted_at IS NULL AND freshness < 0.3"
+    )
+    stale_count = stale_row[0]["cnt"]
+
+    aging_count = total_objects - fresh_count - stale_count
+
+    # Average freshness
+    avg_row = await db.execute_fetchall(
+        "SELECT AVG(freshness) as avg_f FROM objects WHERE deleted_at IS NULL"
+    )
+    avg_freshness = round(avg_row[0]["avg_f"] or 1.0, 4)
+
+    # Stale objects list (top 20)
+    stale_rows = await db.execute_fetchall(
+        """SELECT * FROM objects
+           WHERE deleted_at IS NULL AND freshness < 0.3
+           ORDER BY freshness ASC
+           LIMIT 20"""
+    )
+    stale_objects = [await _object_row_to_response(r, include_tags=False) for r in stale_rows]
+
+    return FreshnessReport(
+        total_objects=total_objects,
+        fresh_count=fresh_count,
+        aging_count=aging_count,
+        stale_count=stale_count,
+        stale_objects=stale_objects,
+        avg_freshness=avg_freshness,
+    )
+
+
+@router.post("/analytics/freshness/update")
+async def trigger_freshness_update(
+    _user: str | None = Depends(get_current_user),
+) -> dict:
+    """Manually trigger freshness decay update for all objects."""
+    from src.ai.decay import update_freshness
+
+    result = await update_freshness()
+    return result
+
+
+@router.post("/analytics/freshness/{object_id}/refresh")
+async def refresh_object_freshness(
+    object_id: str,
+    _user: str | None = Depends(get_current_user),
+) -> dict:
+    """Reset an object's freshness to 1.0 (user confirms it's still current)."""
+    from src.ai.decay import refresh_object
+
+    try:
+        new_freshness = await refresh_object(object_id)
+        return {"object_id": object_id, "freshness": new_freshness}
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Object not found")

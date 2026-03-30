@@ -19,6 +19,25 @@ class NoteType(str, Enum):
     project = "project"
 
 
+class ObjectType(str, Enum):
+    note = "note"
+    meeting = "meeting"
+    daily = "daily"
+    idea = "idea"
+    decision = "decision"
+    project = "project"
+    person = "person"
+    book = "book"
+    thread = "thread"
+
+
+class TriageStatus(str, Enum):
+    act = "act"
+    read = "read"
+    file = "file"
+    ignore = "ignore"
+
+
 class ActionStatus(str, Enum):
     todo = "todo"
     done = "done"
@@ -29,6 +48,13 @@ class SearchMode(str, Enum):
     keyword = "keyword"
     semantic = "semantic"
     hybrid = "hybrid"
+
+
+class ThreadEntryType(str, Enum):
+    update = "update"
+    decision_point = "decision_point"
+    question = "question"
+    insight = "insight"
 
 
 # --- Notes ---
@@ -166,19 +192,60 @@ class ConnectionResponse(BaseModel):
 
 
 class SynthesizeRequest(BaseModel):
-    type: str = "weekly"  # weekly, project, custom
+    type: str = "weekly"  # weekly, project, custom, instant
     project_name: str | None = None
     date_from: str | None = None
     date_to: str | None = None
+    # Instant synthesis fields
+    object_ids: list[str] | None = None
+    output_format: str | None = None  # summary, email, blog_post, decision_doc, presentation_outline, action_plan
 
 
 class SynthesizeResponse(BaseModel):
-    id: str
+    id: str = ""
     title: str
     content: str
-    period_start: str
-    period_end: str
-    created_at: str
+    period_start: str = ""
+    period_end: str = ""
+    created_at: str = ""
+    # Instant synthesis fields
+    format: str | None = None
+    source_count: int | None = None
+    source_ids: list[str] | None = None
+
+
+class InstantSynthesizeRequest(BaseModel):
+    object_ids: list[str] = Field(..., min_length=1, max_length=20)
+    output_format: str = Field(
+        default="summary",
+        description="Output format: summary, email, blog_post, decision_doc, presentation_outline, action_plan",
+    )
+
+
+class InstantSynthesizeResponse(BaseModel):
+    title: str
+    content: str
+    format: str
+    source_count: int
+    source_ids: list[str] = Field(default_factory=list)
+
+
+class LearningPathRequest(BaseModel):
+    topic: str | None = None
+    tag: str | None = None
+
+
+class LearningPathResponse(BaseModel):
+    topic: str
+    mastered: list[str] = Field(default_factory=list)
+    intermediate: list[str] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+    missing: list[str] = Field(default_factory=list)
+    recommended_path: list[str] = Field(default_factory=list)
+    raw_analysis: str = ""
+    source_count: int = 0
+    generated_at: str = ""
+    message: str | None = None
 
 
 # --- Graph ---
@@ -290,3 +357,130 @@ class HealthResponse(BaseModel):
     version: str = "0.1.0"
     database: str = "connected"
     embeddings: str = "ready"
+
+
+# --- Objects (typed knowledge objects) ---
+
+class ObjectCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=500)
+    content: str = ""
+    type: ObjectType = ObjectType.note
+    metadata: dict = Field(default_factory=dict)
+    space_id: str | None = None
+    is_favorite: bool = False
+    tags: list[str] = Field(default_factory=list)
+
+
+class ObjectUpdate(BaseModel):
+    title: str | None = None
+    content: str | None = None
+    type: ObjectType | None = None
+    metadata: dict | None = None
+    space_id: str | None = None
+    is_favorite: bool | None = None
+    tags: list[str] | None = None
+
+
+class ObjectResponse(BaseModel):
+    id: str
+    type: str
+    title: str
+    content: str
+    metadata: dict = Field(default_factory=dict)
+    space_id: str | None = None
+    is_favorite: bool = False
+    freshness: float = 1.0
+    freshness_updated: str | None = None
+    triage_status: str | None = None
+    created_at: str
+    updated_at: str
+    deleted_at: str | None = None
+    tags: list[TagResponse] = Field(default_factory=list)
+    connections_count: int = 0
+
+
+class ObjectListResponse(BaseModel):
+    objects: list[ObjectResponse]
+    total: int
+    page: int
+    per_page: int
+
+
+# --- Thread Entries ---
+
+class ThreadEntryCreate(BaseModel):
+    content: str = Field(..., min_length=1)
+    entry_type: ThreadEntryType = ThreadEntryType.update
+    linked_object_id: str | None = None
+    version_label: str | None = None
+
+
+class ThreadEntryResponse(BaseModel):
+    id: str
+    thread_id: str
+    content: str
+    entry_type: str
+    linked_object_id: str | None = None
+    version_label: str | None = None
+    created_at: str
+
+
+class ThreadDetailResponse(BaseModel):
+    """Thread object with its entries."""
+    object: ObjectResponse
+    entries: list[ThreadEntryResponse] = Field(default_factory=list)
+
+
+# --- Transcripts ---
+
+class TranscriptResponse(BaseModel):
+    id: str
+    meeting_id: str
+    raw_text: str
+    segments: list = Field(default_factory=list)
+    model: str | None = None
+    created_at: str
+
+
+# --- People (enhanced) ---
+
+class PersonResponse(BaseModel):
+    id: str
+    name: str
+    role: str | None = None
+    org: str | None = None
+    email: str | None = None
+    metadata: dict = Field(default_factory=dict)
+    created_at: str
+    interaction_count: int = 0
+
+
+class PersonDetailResponse(BaseModel):
+    person: PersonResponse
+    meetings: list[ObjectResponse] = Field(default_factory=list)
+    notes: list[ObjectResponse] = Field(default_factory=list)
+    action_items: list[ActionItemResponse] = Field(default_factory=list)
+
+
+# --- Triage ---
+
+class TriageUpdate(BaseModel):
+    triage_status: TriageStatus
+
+
+class TriageResult(BaseModel):
+    object_id: str
+    triage_status: str
+    action_items: list[str] = Field(default_factory=list)
+    reasoning: str = ""
+
+
+# --- Freshness / Decay ---
+
+class FreshnessReport(BaseModel):
+    total_objects: int = 0
+    fresh_count: int = 0  # freshness >= 0.7
+    aging_count: int = 0  # 0.3 <= freshness < 0.7
+    stale_count: int = 0  # freshness < 0.3
+    stale_objects: list[ObjectResponse] = Field(default_factory=list)
+    avg_freshness: float = 1.0

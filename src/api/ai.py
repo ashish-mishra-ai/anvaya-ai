@@ -1,4 +1,4 @@
-"""AI API endpoints — chat, connections, synthesis."""
+"""AI API endpoints — chat, connections, synthesis, learning paths."""
 
 from __future__ import annotations
 
@@ -16,6 +16,10 @@ from src.models import (
     ChatResponse,
     ChatSource,
     ConnectionResponse,
+    InstantSynthesizeRequest,
+    InstantSynthesizeResponse,
+    LearningPathRequest,
+    LearningPathResponse,
     NoteResponse,
     SynthesizeRequest,
     SynthesizeResponse,
@@ -139,12 +143,38 @@ async def synthesize(
     req: SynthesizeRequest,
     _user: str | None = Depends(get_current_user),
 ) -> SynthesizeResponse:
-    """Generate a digest or summary."""
+    """Generate a digest, summary, or instant synthesis.
+
+    If object_ids is provided, performs instant synthesis across those objects.
+    Otherwise falls back to weekly digest behavior.
+    """
     if not _ai_configured():
         raise HTTPException(
             status_code=503,
             detail="No AI provider configured. Set ai.provider and ai.api_key in settings.",
         )
+
+    # Instant synthesis path — when object_ids are provided
+    if req.object_ids:
+        try:
+            from src.ai.synthesis import instant_synthesis
+
+            output_format = req.output_format or "summary"
+            result = await instant_synthesis(req.object_ids, output_format)
+            return SynthesizeResponse(
+                title=result["title"],
+                content=result["content"],
+                format=result["format"],
+                source_count=result["source_count"],
+                source_ids=result["source_ids"],
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            logger.error("Instant synthesis error: %s", e)
+            raise HTTPException(status_code=500, detail=f"Instant synthesis failed: {e}")
+
+    # Weekly digest path
     try:
         from src.ai.synthesis import weekly_digest
 
@@ -157,3 +187,63 @@ async def synthesize(
     except Exception as e:
         logger.error("Synthesis error: %s", e)
         raise HTTPException(status_code=500, detail=f"Synthesis failed: {e}")
+
+
+@router.post("/instant-synthesize", response_model=InstantSynthesizeResponse)
+async def instant_synthesize(
+    req: InstantSynthesizeRequest,
+    _user: str | None = Depends(get_current_user),
+) -> InstantSynthesizeResponse:
+    """Instant synthesis — select objects and generate a structured output.
+
+    Dedicated endpoint for instant synthesis (alternative to POST /synthesize with object_ids).
+    """
+    if not _ai_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="No AI provider configured. Set ai.provider and ai.api_key in Settings.",
+        )
+    try:
+        from src.ai.synthesis import instant_synthesis
+
+        result = await instant_synthesis(req.object_ids, req.output_format)
+        return InstantSynthesizeResponse(**result)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Instant synthesis error: %s", e)
+        raise HTTPException(status_code=500, detail=f"Instant synthesis failed: {e}")
+
+
+@router.post("/learning-path", response_model=LearningPathResponse)
+async def learning_path(
+    req: LearningPathRequest,
+    _user: str | None = Depends(get_current_user),
+) -> LearningPathResponse:
+    """Generate a learning path based on the user's notes.
+
+    Analyzes notes related to the given topic/tag and identifies:
+    - What the user has mastered
+    - Intermediate knowledge areas
+    - Knowledge gaps
+    - Missing concepts
+    - Recommended learning path
+    """
+    if not _ai_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="No AI provider configured. Set ai.provider and ai.api_key in Settings.",
+        )
+    if not req.topic and not req.tag:
+        raise HTTPException(
+            status_code=400,
+            detail="At least one of 'topic' or 'tag' must be provided.",
+        )
+    try:
+        from src.ai.learning import generate_learning_path
+
+        result = await generate_learning_path(topic=req.topic, tag=req.tag)
+        return LearningPathResponse(**result)
+    except Exception as e:
+        logger.error("Learning path error: %s", e)
+        raise HTTPException(status_code=500, detail=f"Learning path generation failed: {e}")
