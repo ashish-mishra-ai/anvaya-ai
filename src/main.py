@@ -126,10 +126,23 @@ async def health() -> HealthResponse:
     )
 
 
-# Serve frontend static files if built
+# Serve frontend — SPA with fallback to index.html for client-side routes
 _web_dist = Path(__file__).parent.parent / "web" / "dist"
 if _web_dist.is_dir():
-    app.mount("/", StaticFiles(directory=str(_web_dist), html=True), name="frontend")
+    from fastapi.responses import FileResponse
+
+    # Mount static assets (JS, CSS, etc.) under /assets
+    _assets_dir = _web_dist / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(_assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}")
+    async def spa_fallback(full_path: str):  # type: ignore[no-untyped-def]
+        """Serve static files or fall back to index.html for SPA routes."""
+        file_path = _web_dist / full_path
+        if full_path and file_path.is_file():
+            return FileResponse(str(file_path))
+        return FileResponse(str(_web_dist / "index.html"))
 
 
 def cli() -> None:

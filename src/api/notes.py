@@ -138,11 +138,16 @@ async def list_notes(
     folder_id: str | None = None,
     tag: str | None = None,
     favorite: bool | None = None,
-    sort: str = Query("updated_at", pattern="^(created_at|updated_at|title)$"),
+    sort: str = Query("updated_at"),
     order: str = Query("desc", pattern="^(asc|desc)$"),
     _user: str | None = Depends(get_current_user),
 ) -> NoteListResponse:
     """List notes with pagination and filtering."""
+    # Map frontend sort names to DB columns
+    sort_map = {"recent": "updated_at", "oldest": "created_at", "alpha": "title"}
+    sort = sort_map.get(sort, sort)
+    if sort not in ("created_at", "updated_at", "title"):
+        sort = "updated_at"
     db = await get_db()
     conditions = ["n.deleted_at IS NULL"]
     params: list = []

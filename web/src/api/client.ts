@@ -32,7 +32,8 @@ export async function getNotes(params?: {
   if (params?.limit) q.set('limit', String(params.limit));
   if (params?.offset) q.set('offset', String(params.offset));
   const qs = q.toString();
-  return request<Note[]>(`/api/v1/notes${qs ? '?' + qs : ''}`);
+  const data = await request<{ notes: Note[]; total: number }>(`/api/v1/notes${qs ? '?' + qs : ''}`);
+  return data.notes;
 }
 
 export async function getNote(id: string): Promise<Note> {
