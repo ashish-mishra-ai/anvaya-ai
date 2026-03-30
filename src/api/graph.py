@@ -1,0 +1,101 @@
+"""Graph API endpoints."""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import APIRouter, Depends, Query
+
+from src.auth import get_current_user
+from src.database import get_db
+from src.models import GraphEdge, GraphNode, GraphResponse
+
+logger = logging.getLogger("anvaya.api.graph")
+
+router = APIRouter(prefix="/api/v1", tags=["graph"])
+
+
+@router.get("/graph", response_model=GraphResponse)
+async def get_graph(
+    folder_id: str | None = None,
+    type: str | None = None,
+    min_strength: float = Query(0.0, ge=0.0, le=1.0),
+    _user: str | None = Depends(get_current_user),
+) -> GraphResponse:
+    """Get all nodes (notes) and edges (connections) for graph visualization."""
+    db = await get_db()
+
+    # Build note filter
+    conditions = ["n.deleted_at IS NULL"]
+    params: list = []
+    if folder_id:
+        conditions.append("n.folder_id = ?")
+        params.append(folder_id)
+    if type:
+        conditions.append("n.type = ?")
+        params.append(type)
+    where = " AND ".join(conditions)
+
+    # Fetch notes
+    note_rows = await db.execute_fetchall(
+        f"SELECT n.id, n.title, n.type FROM notes n WHERE {where}", params
+    )
+    note_ids = {r["id"] for r in note_rows}
+
+    # Fetch connection counts per note
+    conn_counts: dict[str, int] = {}
+    count_rows = await db.execute_fetchall(
+        """SELECT note_id, COUNT(*) as cnt FROM (
+               SELECT source_note_id as note_id FROM connections
+               UNION ALL
+               SELECT target_note_id as note_id FROM connections
+           ) GROUP BY note_id"""
+    )
+    for r in count_rows:
+        conn_counts[r["note_id"]] = r["cnt"]
+
+    # Fetch tags per note
+    tag_rows = await db.execute_fetchall(
+        """SELECT nt.note_id, t.name
+           FROM note_tags nt JOIN tags t ON nt.tag_id = t.id"""
+    )
+    note_tags: dict[str, list[str]] = {}
+    for r in tag_rows:
+        note_tags.setdefault(r["note_id"], []).append(r["name"])
+
+    nodes = [
+        GraphNode(
+            id=r["id"],
+            title=r["title"],
+            type=r["type"],
+            connections=conn_counts.get(r["id"], 0),
+            tags=note_tags.get(r["id"], []),
+        )
+        for r in note_rows
+    ]
+
+    # Fetch edges
+    edge_conditions = ["c.strength >= ?"]
+    edge_params: list = [min_strength]
+
+    edge_rows = await db.execute_fetchall(
+        f"""SELECT c.source_note_id, c.target_note_id, c.strength, c.type
+            FROM connections c
+            WHERE {' AND '.join(edge_conditions)}
+            ORDER BY c.strength DESC""",
+        edge_params,
+    )
+
+    # Only include edges where both nodes are in our filtered set
+    edges = [
+        GraphEdge(
+            source=r["source_note_id"],
+            target=r["target_note_id"],
+            strength=r["strength"],
+            type=r["type"],
+        )
+        for r in edge_rows
+        if r["source_note_id"] in note_ids and r["target_note_id"] in note_ids
+    ]
+
+    return GraphResponse(nodes=nodes, edges=edges)

@@ -1,0 +1,15 @@
+services:
+  anvaya:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - anvaya-data:/app/data
+    environment:
+      - ANVAYA_CONFIG=/app/config.yaml
+    restart: unless-stopped
+
+volumes:
+  anvaya-data:

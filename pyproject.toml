@@ -1,0 +1,71 @@
+[project]
+name = "anvaya"
+version = "0.1.0"
+description = "Your AI-Powered Second Brain — open-source, self-hostable, lightweight"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.12"
+authors = [{name = "Anvaya Contributors"}]
+keywords = ["ai", "notes", "second-brain", "knowledge-management", "rag"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: FastAPI",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Groupware",
+]
+
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.34,<1",
+    "aiosqlite>=0.20,<1",
+    "pydantic>=2.10,<3",
+    "litellm>=1.60,<2",
+    "onnxruntime>=1.20,<2",
+    "numpy>=1.26,<3",
+    "pyyaml>=6.0,<7",
+    "python-jose[cryptography]>=3.3,<4",
+    "passlib[bcrypt]>=1.7,<2",
+    "python-multipart>=0.0.18,<1",
+    "httpx>=0.28,<1",
+    "tokenizers>=0.21,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0,<9",
+    "pytest-asyncio>=0.24,<1",
+    "pytest-cov>=6.0,<7",
+    "httpx>=0.28,<1",
+    "ruff>=0.9,<1",
+    "mypy>=1.13,<2",
+    "bandit>=1.8,<2",
+    "pre-commit>=4.0,<5",
+]
+
+[project.scripts]
+anvaya = "src.main:cli"
+
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

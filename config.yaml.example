@@ -1,0 +1,33 @@
+##############################################
+# Anvaya Configuration
+# Copy to config.yaml and edit as needed
+##############################################
+
+server:
+  host: "0.0.0.0"
+  port: 8080
+
+auth:
+  password: ""  # empty = no auth required
+
+ai:
+  provider: "ollama"          # ollama, openai, anthropic, bedrock, custom
+  model: "llama3.2"           # model name
+  api_base: "http://localhost:11434"  # for ollama/custom
+  api_key: ""                 # for openai/anthropic
+
+embeddings:
+  provider: "local"           # local (ONNX), openai, ollama
+  model: "all-MiniLM-L6-v2"  # for local ONNX
+  dimension: 384
+
+data:
+  db_path: "./data/anvaya.db"
+  models_path: "./data/models"
+
+features:
+  auto_link: true
+  auto_tag: true
+  meeting_intelligence: true
+  weekly_digest: true
+  digest_day: "sunday"
