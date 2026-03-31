@@ -1,0 +1,69 @@
+rules:
+  # ─── Anvaya-specific rules ───
+
+  - id: no-eval-exec
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: compile(...)
+    message: "Do not use eval/exec/compile — potential code injection"
+    languages: [python]
+    severity: ERROR
+
+  - id: no-shell-injection
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.call($CMD, shell=True, ...)
+          - pattern: subprocess.run($CMD, shell=True, ...)
+          - pattern: subprocess.Popen($CMD, shell=True, ...)
+          - pattern: os.system(...)
+          - pattern: os.popen(...)
+    message: "Avoid shell=True and os.system — use subprocess with list args"
+    languages: [python]
+    severity: ERROR
+
+  - id: no-hardcoded-secrets
+    pattern-either:
+      - pattern: |
+          $KEY = "sk-..."
+      - pattern: |
+          $KEY = "ghp_..."
+      - pattern: |
+          $KEY = "AKIA..."
+      - pattern: |
+          password = "..."
+    message: "Possible hardcoded secret — use environment variables or config"
+    languages: [python]
+    severity: WARNING
+
+  - id: no-pickle
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+    message: "pickle.load is unsafe — deserializes arbitrary objects"
+    languages: [python]
+    severity: ERROR
+
+  - id: sql-injection-check
+    patterns:
+      - pattern: |
+          $DB.execute(f"..." , ...)
+      - pattern: |
+          $DB.execute("..." + $VAR, ...)
+    message: "Possible SQL injection — use parameterized queries"
+    languages: [python]
+    severity: ERROR
+
+  - id: no-debug-in-prod
+    pattern-either:
+      - pattern: print(...)
+      - pattern: breakpoint()
+      - pattern: pdb.set_trace()
+    message: "Remove debug statements before committing"
+    languages: [python]
+    severity: WARNING
+    paths:
+      include:
+        - src/
+      exclude:
+        - tests/
