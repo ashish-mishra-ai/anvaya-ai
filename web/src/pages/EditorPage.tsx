@@ -50,7 +50,7 @@ export default function EditorPage() {
   // Load connections
   useEffect(() => {
     if (!noteId) return;
-    api.getConnections(noteId).then(setConnections).catch(() => {});
+    api.getConnections(noteId).then(conns => setConnections(conns.map(c => c.target_note).filter(Boolean))).catch(() => {});
   }, [noteId]);
 
   // Auto-save

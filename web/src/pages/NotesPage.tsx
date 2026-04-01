@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks/useNotes';
 import { useSearch } from '../hooks/useSearch';
+import type { Note } from '../types';
 import SearchBar from '../components/SearchBar';
 import NoteCard from '../components/NoteCard';
 
@@ -36,7 +37,7 @@ export default function NotesPage() {
 
   const displayNotes = useMemo(() => {
     if (query.trim()) {
-      return results.map((r) => r.note);
+      return results.map((r) => r.note).filter((n): n is Note => !!n);
     }
 
     const sorted = [...notes];

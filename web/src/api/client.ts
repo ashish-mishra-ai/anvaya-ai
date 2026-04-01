@@ -1,4 +1,4 @@
-import type { Note, SearchResult, GraphData, Stats, ActionItem, Settings, ChatMessage } from '../types';
+import type { Note, SearchResult, GraphData, Stats, ActionItem, Settings, ChatMessage, Connection } from '../types';
 
 const BASE = '';
 
@@ -80,8 +80,8 @@ export async function getGraph(): Promise<GraphData> {
 }
 
 // Connections for a note
-export async function getConnections(noteId: string): Promise<Note[]> {
-  return request<Note[]>(`/api/v1/ai/connections/${noteId}`);
+export async function getConnections(noteId: string): Promise<Connection[]> {
+  return request<Connection[]>(`/api/v1/ai/connections/${noteId}`);
 }
 
 // Stats
