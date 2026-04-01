@@ -1,29 +1,32 @@
+# ============================================================
+# Anvaya — Standard deployment (Anvaya + Ollama as services)
+# Run: docker compose -f docker/docker-compose.yml up -d
+# ============================================================
+
 services:
   anvaya:
     build:
       context: ..
       dockerfile: docker/Dockerfile
+    image: anvaya:latest
     ports:
       - "8080:8080"
     volumes:
       - anvaya-data:/app/data
     environment:
       - ANVAYA_CONFIG=/app/config.yaml
+    depends_on:
+      ollama:
+        condition: service_healthy
     restart: unless-stopped
-    # Security: resource limits
     deploy:
       resources:
         limits:
           cpus: "2.0"
           memory: 512M
-        reservations:
-          cpus: "0.5"
-          memory: 128M
-    # Security: read-only root filesystem
     read_only: true
     tmpfs:
       - /tmp:size=100M
-    # Security: drop all capabilities, no privilege escalation
     cap_drop:
       - ALL
     security_opt:
@@ -35,5 +38,25 @@ services:
       retries: 3
       start_period: 10s
 
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 4G
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
 volumes:
   anvaya-data:
+  ollama-data:

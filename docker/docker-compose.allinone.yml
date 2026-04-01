@@ -1,0 +1,37 @@
+# ============================================================
+# Anvaya — All-in-One (Ollama + Anvaya + Embeddings)
+# Just run: docker compose -f docker/docker-compose.allinone.yml up -d
+# ============================================================
+
+services:
+  anvaya:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.allinone
+    image: anvaya:allinone
+    ports:
+      - "8080:8080"    # Anvaya UI
+      - "11434:11434"  # Ollama API (optional, for external access)
+    volumes:
+      - anvaya-data:/app/data
+    environment:
+      - ANVAYA_CONFIG=/app/config.yaml
+      - OLLAMA_HOST=0.0.0.0:11434
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 4G
+        reservations:
+          cpus: "1.0"
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  anvaya-data:

@@ -1,0 +1,150 @@
+# ============================================================
+# Anvaya All-in-One — Ollama + Anvaya + ONNX model
+# Everything you need in one image. Just run and go.
+# ============================================================
+
+# Stage 1: Build frontend
+FROM node:20-alpine AS frontend
+WORKDIR /app/web
+COPY web/package*.json ./
+RUN npm ci --ignore-scripts
+COPY web/ ./
+RUN npm run build
+
+# Stage 2: Build Python deps
+FROM python:3.12-slim AS py-builder
+WORKDIR /build
+COPY pyproject.toml ./
+COPY src/ ./src/
+RUN pip install --no-cache-dir --prefix=/install .
+
+# Stage 3: Download ONNX embedding model
+FROM python:3.12-slim AS model-fetcher
+RUN pip install --no-cache-dir huggingface-hub
+RUN python -c " \
+from huggingface_hub import hf_hub_download; \
+import os; \
+os.makedirs('/models/all-MiniLM-L6-v2', exist_ok=True); \
+for f in ['model.onnx', 'tokenizer.json', 'config.json', 'special_tokens_map.json', 'tokenizer_config.json', 'vocab.txt']: \
+    try: hf_hub_download('Xenova/all-MiniLM-L6-v2', f'onnx/{f}' if f == 'model.onnx' else f, local_dir='/models/all-MiniLM-L6-v2') \
+    except: print(f'Skipping {f}') \
+"
+
+# Stage 4: All-in-One runtime
+FROM ubuntu:24.04
+
+# Avoid interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install Python, curl, and system deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.12 python3.12-venv python3-pip \
+    curl ca-certificates supervisor \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Ollama
+RUN curl -fsSL https://ollama.com/install.sh | sh
+
+# Create app user
+RUN groupadd -r anvaya && useradd -r -g anvaya -d /app -s /bin/bash anvaya
+
+WORKDIR /app
+
+# Copy Python packages
+COPY --from=py-builder /install /usr/local
+
+# Copy application
+COPY src/ ./src/
+COPY --from=frontend /app/web/dist ./web/dist
+
+# Copy pre-downloaded ONNX model
+COPY --from=model-fetcher /models /app/data/models
+
+# All-in-one config (Ollama on localhost)
+RUN cat > /app/config.yaml << 'EOF'
+server:
+  host: "0.0.0.0"
+  port: 8080
+
+auth:
+  password: ""
+
+ai:
+  provider: "ollama"
+  model: "llama3.2"
+  api_base: "http://localhost:11434"
+  api_key: ""
+
+embeddings:
+  provider: "local"
+  model: "all-MiniLM-L6-v2"
+
+data:
+  db_path: "/app/data/anvaya.db"
+
+features:
+  auto_link: true
+  auto_tag: true
+  meeting_intelligence: true
+  weekly_digest: true
+  digest_day: "sunday"
+EOF
+
+# Supervisor config to run both Ollama and Anvaya
+RUN cat > /etc/supervisor/conf.d/anvaya.conf << 'EOF'
+[supervisord]
+nodaemon=true
+user=root
+logfile=/var/log/supervisor/supervisord.log
+pidfile=/var/run/supervisord.pid
+
+[program:ollama]
+command=/usr/local/bin/ollama serve
+user=anvaya
+autostart=true
+autorestart=true
+stdout_logfile=/var/log/ollama.log
+stderr_logfile=/var/log/ollama-error.log
+environment=OLLAMA_HOST="0.0.0.0:11434",HOME="/app"
+
+[program:anvaya]
+command=python3 -m uvicorn src.main:app --host 0.0.0.0 --port 8080
+directory=/app
+user=anvaya
+autostart=true
+autorestart=true
+startsecs=5
+startretries=3
+stdout_logfile=/var/log/anvaya.log
+stderr_logfile=/var/log/anvaya-error.log
+environment=ANVAYA_CONFIG="/app/config.yaml",HOME="/app"
+
+[program:ollama-pull]
+command=bash -c "sleep 10 && ollama pull llama3.2:1b && echo 'Model ready'"
+user=anvaya
+autostart=true
+autorestart=false
+startsecs=0
+stdout_logfile=/var/log/ollama-pull.log
+stderr_logfile=/var/log/ollama-pull-error.log
+environment=HOME="/app"
+EOF
+
+# Create directories with correct permissions
+RUN mkdir -p /app/data /var/log/supervisor && \
+    chown -R anvaya:anvaya /app /var/log
+
+VOLUME ["/app/data"]
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    ANVAYA_CONFIG=/app/config.yaml \
+    OLLAMA_HOST=0.0.0.0:11434
+
+# Anvaya UI + Ollama API
+EXPOSE 8080 11434
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=5 \
+    CMD curl -sf http://localhost:8080/health && curl -sf http://localhost:11434/api/tags || exit 1
+
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/anvaya.conf"]

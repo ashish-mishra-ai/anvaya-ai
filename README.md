@@ -17,8 +17,28 @@
 
 ---
 
-<!-- Screenshot placeholder -->
-<!-- ![Anvaya Dashboard](docs/assets/screenshot.png) -->
+## Screenshots
+
+<details>
+<summary>📸 Click to see all screenshots</summary>
+
+### Home Dashboard
+![Home](docs/screenshots/01-home.png)
+*14 notes, 39 auto-discovered connections, quick capture, recent activity*
+
+### Notes
+![Notes](docs/screenshots/02-notes.png)
+*Color-coded type badges, search, filter by type, preview cards*
+
+### Knowledge Graph
+![Graph](docs/screenshots/03-graph.png)
+*Force-directed graph showing semantic connections between notes. Clusters form naturally.*
+
+### Calendar Heatmap
+![Calendar](docs/screenshots/04-calendar.png)
+*GitHub-style contribution graph for your note-taking activity*
+
+</details>
 
 ## Why Anvaya?
 
@@ -74,30 +94,60 @@ GitHub-style contribution graph for your notes. Track your knowledge-building st
 
 ## Quick Start
 
-### Docker (recommended)
+### 🐳 All-in-One Docker (Ollama included — just run!)
 ```bash
-docker compose up -d
+docker run -d -p 8080:8080 -v anvaya-data:/app/data anvaya/anvaya:allinone
 # Open http://localhost:8080
+# Ollama + llama3.2 auto-downloads on first start (~2GB model)
+```
+
+### Docker Compose (Anvaya + Ollama as separate services)
+```bash
+git clone https://github.com/ashish-mishra-ai/anvaya-ai.git
+cd anvaya-ai
+docker compose -f docker/docker-compose.yml up -d
+# Open http://localhost:8080
+```
+
+### Lightweight Docker (bring your own LLM)
+```bash
+docker run -d -p 8080:8080 -v anvaya-data:/app/data anvaya/anvaya:latest
+# Works with any OpenAI-compatible API — configure in Settings
 ```
 
 ### From source
 ```bash
-git clone https://github.com/anvaya-ai/anvaya.git
-cd anvaya
+git clone https://github.com/ashish-mishra-ai/anvaya-ai.git
+cd anvaya-ai
 pip install -e .
-anvaya
+uvicorn src.main:app --host 0.0.0.0 --port 8080
 # Open http://localhost:8080
 ```
 
 ### Configure AI
-Anvaya works with any LLM provider:
+
+Anvaya works with **any** LLM provider — local or cloud:
 
 ```yaml
-# config.yaml
+# config.yaml — choose your provider:
+
+# Option 1: Ollama (free, local, private)
 ai:
-  provider: "ollama"       # Free, local — or "openai", "anthropic"
+  provider: "ollama"
   model: "llama3.2"
   api_base: "http://localhost:11434"
+
+# Option 2: OpenAI
+ai:
+  provider: "openai"
+  model: "gpt-4o-mini"
+  api_key: "sk-..."
+
+# Option 3: Anthropic
+ai:
+  provider: "anthropic"
+  model: "claude-3-haiku"
+  api_key: "sk-ant-..."
 ```
 
 ## Documentation
