@@ -45,6 +45,16 @@ function strengthColor(s: number): string {
   return 'text-[#8b8fa3]';
 }
 
+const CONN_TYPE_LABELS: Record<string, { icon: string; label: string; color: string }> = {
+  causal: { icon: '⚡', label: 'Caused by', color: '#f59e0b' },
+  thematic: { icon: '🎯', label: 'Same theme', color: '#6366f1' },
+  temporal: { icon: '📅', label: 'Timeline', color: '#22c55e' },
+  'follow-up': { icon: '↩️', label: 'Follow-up', color: '#06b6d4' },
+  contradictory: { icon: '⚔️', label: 'Contradicts', color: '#ef4444' },
+  reference: { icon: '🔗', label: 'References', color: '#8b5cf6' },
+  semantic: { icon: '🧠', label: 'Related', color: '#8b8fa3' },
+};
+
 export default function GraphPage() {
   const [data, setData] = useState<GraphData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -236,6 +246,7 @@ export default function GraphPage() {
                     const noteType = targetNote?.type || 'note';
                     const noteTitle = targetNote?.title || 'Unknown note';
                     const noteId = targetNote?.id || conn.target_note_id;
+                    const connTypeInfo = CONN_TYPE_LABELS[conn.type] || CONN_TYPE_LABELS.semantic;
                     return (
                       <div
                         key={conn.id}
@@ -257,6 +268,15 @@ export default function GraphPage() {
                               </span>
                               <span className={`text-[9px] font-medium ${strengthColor(conn.strength)}`}>
                                 {strengthLabel(conn.strength)}
+                              </span>
+                              <span
+                                className="text-[9px] font-medium px-1.5 py-0.5 rounded-full"
+                                style={{
+                                  backgroundColor: connTypeInfo.color + '20',
+                                  color: connTypeInfo.color,
+                                }}
+                              >
+                                {connTypeInfo.icon} {connTypeInfo.label}
                               </span>
                             </div>
                             <h4 className="text-xs font-semibold text-[#e4e5ea] leading-tight group-hover:text-[#6366f1] transition-colors">

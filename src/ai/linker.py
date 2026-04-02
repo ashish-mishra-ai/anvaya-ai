@@ -1,149 +1,158 @@
-"""Auto-linking — compute semantic connections between notes with explanations."""
+"""Auto-linking — compute semantic connections between notes with AI-powered explanations."""
 
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from datetime import datetime, timezone
 
+from src.config import get_config
 from src.database import get_db
 from src.utils.vectors import batch_cosine_similarity, blob_to_vector
 
 logger = logging.getLogger("anvaya.ai.linker")
 
+# ── LLM prompt for connection explanation ──
 
-def _generate_explanation(source_title: str, source_content: str,
-                          target_title: str, target_content: str,
-                          strength: float) -> str:
-    """Generate a human-readable explanation of why two notes are connected.
+CONNECTION_PROMPT = """Given two notes, explain why they are connected in ONE short sentence (max 15 words).
+
+Pick a type: causal, thematic, temporal, follow-up, contradictory, reference
+
+Reply with ONLY JSON, no other text:
+{"explanation": "short sentence here", "type": "causal"}"""
+
+
+async def _llm_explain(source_title: str, source_content: str,
+                       target_title: str, target_content: str) -> tuple[str, str]:
+    """Use LLM to generate a semantic explanation of the connection.
     
-    Uses lightweight heuristics — shared entities, themes, and content overlap.
-    No LLM call needed; fast and deterministic.
+    Returns (explanation, connection_type). Falls back to heuristic on failure.
     """
+    cfg = get_config()
+    
+    # Truncate content to save tokens — first 300 chars is enough for small models
+    src_summary = source_content[:300].strip()
+    tgt_summary = target_content[:300].strip()
+    
+    user_msg = f"""Note A: "{source_title}"
+{src_summary}
+
+Note B: "{target_title}"
+{tgt_summary}"""
+
+    try:
+        from litellm import acompletion
+
+        model = f"{cfg.ai.provider}/{cfg.ai.model}"
+        kwargs = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": CONNECTION_PROMPT},
+                {"role": "user", "content": user_msg},
+            ],
+            "temperature": 0.1,
+            "max_tokens": 100,
+        }
+
+        if cfg.ai.provider == "ollama":
+            kwargs["api_base"] = cfg.ai.api_base
+        elif cfg.ai.api_key:
+            kwargs["api_key"] = cfg.ai.api_key
+
+        response = await acompletion(**kwargs)
+        raw = response.choices[0].message.content.strip()
+
+        # Parse JSON
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        raw = raw.strip()
+        data = json.loads(raw)
+        
+        explanation = data.get("explanation", "").strip()
+        conn_type = data.get("type", "thematic").strip()
+        
+        if explanation:
+            return explanation, conn_type
+            
+    except Exception as e:
+        logger.debug("LLM explanation failed, using heuristic: %s", e)
+    
+    return "", "semantic"
+
+
+def _heuristic_explain(source_title: str, source_content: str,
+                       target_title: str, target_content: str,
+                       strength: float) -> str:
+    """Fallback heuristic explanation when LLM is unavailable."""
+    import re
+    
     src_lower = (source_title + " " + source_content).lower()
     tgt_lower = (target_title + " " + target_content).lower()
-    
     reasons: list[str] = []
     
-    # 1. Find shared people (proper nouns that appear in both)
-    import re
-    # Extract capitalized words that look like names (2+ chars, not common words)
+    # Shared people
     common_words = {
         'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'had',
-        'her', 'was', 'one', 'our', 'out', 'has', 'his', 'how', 'its', 'may',
-        'new', 'now', 'old', 'see', 'way', 'who', 'did', 'get', 'let', 'say',
-        'she', 'too', 'use', 'this', 'that', 'with', 'have', 'from', 'they',
-        'been', 'will', 'each', 'make', 'like', 'just', 'over', 'such', 'take',
-        'year', 'them', 'some', 'time', 'very', 'when', 'what', 'your', 'also',
-        'after', 'could', 'other', 'about', 'which', 'their', 'would', 'there',
-        'these', 'than', 'first', 'been', 'should', 'where', 'those', 'need',
-        'status', 'context', 'decision', 'option', 'table', 'metric', 'current',
-        'target', 'impact', 'expected', 'outcome', 'approved', 'notes', 'action',
-        'items', 'meeting', 'attendees', 'reading', 'chapter', 'key', 'self',
-        'week', 'month', 'march', 'april', 'monday', 'tuesday', 'wednesday',
-        'thursday', 'friday', 'connection', 'made', 'think', 'about', 'work',
+        'was', 'one', 'our', 'has', 'his', 'how', 'its', 'may', 'new', 'now',
+        'see', 'way', 'who', 'did', 'get', 'let', 'say', 'she', 'too', 'use',
+        'this', 'that', 'with', 'have', 'from', 'they', 'been', 'will', 'each',
+        'make', 'like', 'just', 'over', 'such', 'take', 'year', 'them', 'some',
+        'time', 'very', 'when', 'what', 'your', 'also', 'could', 'other',
+        'about', 'which', 'their', 'would', 'there', 'these', 'than', 'first',
+        'should', 'where', 'those', 'need', 'status', 'context', 'decision',
+        'table', 'metric', 'current', 'target', 'impact', 'notes', 'action',
+        'items', 'meeting', 'reading', 'chapter', 'self', 'week', 'month',
         'team', 'project', 'plan', 'idea', 'daily', 'sprint', 'demo',
-        'book', 'staff', 'engineer', 'senior', 'lead', 'tech', 'code',
-        'data', 'model', 'score', 'risk', 'tier', 'check', 'system',
-        'service', 'platform', 'build', 'ship', 'deploy', 'test', 'quick',
-        'capture', 'deep', 'dive', 'analysis', 'architecture', 'design',
-        'health', 'pulse', 'survey', 'results', 'dimension', 'trend',
-        'wins', 'themes', 'open', 'thinking', 'vision', 'three',
-        'reflection', 'learned', 'section', 'potential', 'savings',
+        'book', 'staff', 'data', 'model', 'system', 'march', 'april',
     }
     
     def extract_names(text: str) -> set[str]:
-        """Extract likely person names from text."""
         names = set()
-        # Match "FirstName LastName" patterns
         for m in re.finditer(r'\b([A-Z][a-z]{1,15})\s+([A-Z][a-z]{1,15})\b', text):
-            full = f"{m.group(1)} {m.group(2)}"
             if m.group(1).lower() not in common_words and m.group(2).lower() not in common_words:
-                names.add(full)
-        # Also match single capitalized names preceded by common role patterns
-        for m in re.finditer(r'(?:with|asked|told|said|from|by|for)\s+([A-Z][a-z]{2,15})\b', text):
-            if m.group(1).lower() not in common_words:
-                names.add(m.group(1))
+                names.add(f"{m.group(1)} {m.group(2)}")
         return names
     
-    src_names = extract_names(source_content)
-    tgt_names = extract_names(target_content)
-    shared_names = src_names & tgt_names
+    shared_names = extract_names(source_content) & extract_names(target_content)
     if shared_names:
-        names_str = ", ".join(sorted(shared_names)[:3])
-        reasons.append(f"Both mention {names_str}")
+        reasons.append(f"Both mention {', '.join(sorted(shared_names)[:2])}")
     
-    # 2. Find shared topics/themes
+    # Shared topics
     topic_patterns = {
-        'fraud scoring': r'fraud\s+scor',
-        'latency': r'latenc|p99|p50|checkout.*slow|slow.*checkout',
-        'SRE': r'\bsre\b|site.reliability|on.call|incident',
-        'hiring': r'hiring|recruit|job\s+(?:posting|req)|interview',
-        'burnout': r'burnout|exhausti|overwork|overload|55\s+hours',
-        'developer platform': r'developer\s+platform|internal.*platform|self.service|infra.*task',
-        'leadership': r'leadership|lead(?:ing|er)|manage(?:ment|r)|mentor|grow(?:th|ing)',
-        'architecture': r'architectur|system\s+design|tier(?:ed)?|microservice',
-        'ML model': r'ml\s+model|xgboost|machine\s+learning|inference|training.*model',
-        'team health': r'team\s+health|pulse\s+survey|engagement|morale',
-        'promotion': r'promot(?:ion|e|ing)|career.*growth|senior\s+engineer|staff\s+engineer',
-        'cost reduction': r'cost\s+(?:reduc|sav)|api\s+cost|\$\d+.*(?:month|year|annual)',
-        'book insights': r'book\s+notes?|chapter\s+\d|reading|key\s+takeaway',
-        'sprint': r'sprint\s+demo|shipped|went\s+live|production|deploy(?:ed|ment)',
-        'tech talk': r'tech\s+talk|presentation|company.wide|all.hands',
-        'retrospective': r'retro(?:spective)?|lessons?\s+learned|what.*differently',
-        'revenue': r'revenue|conversion|annualized|\$\d+.*million|\d+[mk]\b',
-        'contract': r'contract(?:or|ual)?|vendor|riskshield|api\s+(?:call|key)',
+        'fraud scoring': r'fraud\s+scor', 'latency': r'latenc|p99|checkout.*slow',
+        'SRE': r'\bsre\b|site.reliability|on.call', 'hiring': r'hiring|recruit',
+        'burnout': r'burnout|exhausti|overwork', 'developer platform': r'developer\s+platform|self.service',
+        'leadership': r'leadership|lead(?:ing|er)', 'architecture': r'architectur|system\s+design',
+        'ML model': r'ml\s+model|xgboost|machine\s+learning', 'promotion': r'promot(?:ion|e)',
     }
+    shared = [t for t, p in topic_patterns.items() if re.search(p, src_lower) and re.search(p, tgt_lower)]
+    if shared:
+        reasons.append(f"Shared themes: {', '.join(shared[:2])}")
     
-    shared_topics = []
-    for topic, pattern in topic_patterns.items():
-        if re.search(pattern, src_lower) and re.search(pattern, tgt_lower):
-            shared_topics.append(topic)
-    
-    if shared_topics:
-        if len(shared_topics) == 1:
-            reasons.append(f"Both discuss {shared_topics[0]}")
-        elif len(shared_topics) == 2:
-            reasons.append(f"Shared themes: {shared_topics[0]} and {shared_topics[1]}")
-        else:
-            reasons.append(f"Shared themes: {', '.join(shared_topics[:2])}, and {len(shared_topics)-2} more")
-    
-    # 3. Check for temporal/causal references
-    if any(phrase in tgt_lower for phrase in ['see notes from', 'see 1:1', 'from march', 'last week', 'from my']):
-        reasons.append("References earlier notes directly")
-    if any(phrase in src_lower for phrase in ['see notes from', 'see 1:1', 'from march', 'last week', 'from my']):
-        reasons.append("Referenced by this note")
-    
-    # 4. Check for action item → resolution patterns
-    src_has_action = bool(re.search(r'\[ \]|\baction\s+item|\btodo\b', src_lower))
-    tgt_has_done = bool(re.search(r'\[x\]|completed|shipped|resolved|done\b', tgt_lower))
-    if src_has_action and tgt_has_done:
-        reasons.append("Action items from this note may be resolved here")
-    
-    # 5. Strength-based fallback
     if not reasons:
-        if strength >= 0.7:
-            reasons.append("Strong semantic similarity in themes and vocabulary")
-        elif strength >= 0.5:
-            reasons.append("Moderate topical overlap in content")
-        else:
-            reasons.append("Related concepts discussed")
+        if strength >= 0.6: reasons.append("Strong semantic similarity")
+        elif strength >= 0.4: reasons.append("Moderate topical overlap")
+        else: reasons.append("Related concepts")
     
     return " · ".join(reasons[:3])
 
 
 async def auto_link(note_id: str) -> int:
-    """Auto-link a note to related notes based on embedding similarity.
+    """Auto-link a note to related notes using embeddings + AI explanations.
 
-    Removes old semantic connections for this note and creates new ones
-    for the top-5 most similar notes with similarity > 0.3.
-    Generates human-readable explanations for each connection.
+    1. Embedding similarity finds the top-5 related notes (fast, free)
+    2. LLM generates rich explanations of WHY they're connected (smart)
+    3. Falls back to heuristic explanations if LLM unavailable
 
     Returns the number of connections created.
     """
     db = await get_db()
+    cfg = get_config()
 
-    # Get this note's embedding and content
+    # Get source note
     note_rows = await db.execute_fetchall(
         "SELECT id, title, content FROM notes WHERE id = ? AND deleted_at IS NULL",
         (note_id,),
@@ -154,6 +163,7 @@ async def auto_link(note_id: str) -> int:
     source_title = note_rows[0]["title"]
     source_content = note_rows[0]["content"] or ""
 
+    # Get source embedding
     note_emb_rows = await db.execute_fetchall(
         "SELECT vector FROM embeddings WHERE note_id = ? ORDER BY chunk_index LIMIT 1",
         (note_id,),
@@ -173,11 +183,10 @@ async def auto_link(note_id: str) -> int:
            ORDER BY e.chunk_index""",
         (note_id,),
     )
-
     if not other_rows:
         return 0
 
-    # Deduplicate by note_id — keep first chunk (chunk_index=0)
+    # Deduplicate by note_id
     seen: set[str] = set()
     unique_rows = []
     for r in other_rows:
@@ -189,13 +198,11 @@ async def auto_link(note_id: str) -> int:
     vectors = [blob_to_vector(r["vector"]) for r in unique_rows]
     similarities = batch_cosine_similarity(query_vec, vectors)
 
-    # Get top-5 with similarity > 0.3
-    ranked = sorted(
-        zip(note_ids, similarities), key=lambda x: x[1], reverse=True
-    )
+    # Top-5 with similarity > 0.3
+    ranked = sorted(zip(note_ids, similarities), key=lambda x: x[1], reverse=True)
     top_links = [(nid, sim) for nid, sim in ranked if sim > 0.3][:5]
 
-    # Fetch target note details for explanation generation
+    # Fetch target note details
     target_details: dict[str, tuple[str, str]] = {}
     if top_links:
         target_ids = [nid for nid, _ in top_links]
@@ -207,29 +214,38 @@ async def auto_link(note_id: str) -> int:
         for r in target_rows:
             target_details[r["id"]] = (r["title"], r["content"] or "")
 
-    # Remove old semantic connections for this note
+    # Remove old connections
     await db.execute(
-        "DELETE FROM connections WHERE source_note_id = ? AND type = 'semantic'",
+        "DELETE FROM connections WHERE source_note_id = ? AND type IN ('semantic', 'causal', 'thematic', 'temporal', 'follow-up', 'contradictory', 'reference')",
         (note_id,),
     )
 
-    # Create new connections with explanations
+    # Create connections with AI explanations
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     created = 0
+    
     for target_id, strength in top_links:
         tgt_title, tgt_content = target_details.get(target_id, ("", ""))
-        explanation = _generate_explanation(
-            source_title, source_content, tgt_title, tgt_content, strength
+        
+        # Try LLM explanation first, fall back to heuristic
+        explanation, conn_type = await _llm_explain(
+            source_title, source_content, tgt_title, tgt_content
         )
+        
+        if not explanation:
+            explanation = _heuristic_explain(
+                source_title, source_content, tgt_title, tgt_content, strength
+            )
+            conn_type = "semantic"
         
         conn_id = str(uuid.uuid4())
         await db.execute(
             """INSERT INTO connections (id, source_note_id, target_note_id, type, strength, explanation, created_at)
-               VALUES (?, ?, ?, 'semantic', ?, ?, ?)""",
-            (conn_id, note_id, target_id, strength, explanation, now),
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (conn_id, note_id, target_id, conn_type, strength, explanation, now),
         )
         created += 1
 
     await db.commit()
-    logger.info("Auto-linked note %s — created %d connections", note_id, created)
+    logger.info("Auto-linked note %s — created %d connections (AI-powered)", note_id, created)
     return created

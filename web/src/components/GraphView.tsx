@@ -33,6 +33,7 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
   const nodesRef = useRef<SimNode[]>([]);
   const edgesRef = useRef<GraphEdge[]>([]);
   const animRef = useRef<number>(0);
+  const sizeRef = useRef({ w: 800, h: 600 });
 
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string; type: string; connections: number } | null>(null);
   const dragRef = useRef<{ node: SimNode | null; offsetX: number; offsetY: number; isDrag: boolean }>({
@@ -42,17 +43,19 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
 
   const hasHighlights = highlightedNodes && highlightedNodes.size > 0;
 
-  // Initialize nodes
+  // Initialize nodes centered in the canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const w = canvas.offsetWidth;
-    const h = canvas.offsetHeight;
+    const rect = canvas.parentElement!.getBoundingClientRect();
+    const w = rect.width;
+    const h = rect.height;
+    sizeRef.current = { w, h };
 
     nodesRef.current = data.nodes.map((n) => ({
       ...n,
-      x: w / 2 + (Math.random() - 0.5) * Math.min(w, 600),
-      y: h / 2 + (Math.random() - 0.5) * Math.min(h, 400),
+      x: w / 2 + (Math.random() - 0.5) * w * 0.5,
+      y: h / 2 + (Math.random() - 0.5) * h * 0.5,
       vx: 0,
       vy: 0,
       radius: Math.max(6, Math.min(24, 4 + n.connections * 2.5)),
@@ -60,12 +63,13 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
     edgesRef.current = data.edges;
   }, [data]);
 
+  // Screen coords to world coords
   const screenToWorld = useCallback((sx: number, sy: number) => {
     const v = viewRef.current;
-    const canvas = canvasRef.current!;
+    const s = sizeRef.current;
     return {
-      x: (sx - canvas.width / (2 * window.devicePixelRatio)) / v.zoom - v.panX + canvas.width / (2 * window.devicePixelRatio),
-      y: (sy - canvas.height / (2 * window.devicePixelRatio)) / v.zoom - v.panY + canvas.height / (2 * window.devicePixelRatio),
+      x: (sx - s.w / 2) / v.zoom + s.w / 2 - v.panX,
+      y: (sy - s.h / 2) / v.zoom + s.h / 2 - v.panY,
     };
   }, []);
 
@@ -80,15 +84,14 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
     return null;
   }, []);
 
-  // Physics simulation
+  // Physics
   const simulate = useCallback(() => {
     const nodes = nodesRef.current;
     const edges = edgesRef.current;
     if (!nodes.length) return;
-
-    const canvas = canvasRef.current!;
-    const cx = canvas.width / (2 * window.devicePixelRatio);
-    const cy = canvas.height / (2 * window.devicePixelRatio);
+    const { w, h } = sizeRef.current;
+    const cx = w / 2;
+    const cy = h / 2;
 
     const nodeMap = new Map<string, SimNode>();
     nodes.forEach((n) => nodeMap.set(n.id, n));
@@ -97,10 +100,10 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i], b = nodes[j];
-        let dx = b.x - a.x;
-        let dy = b.y - a.y;
-        let dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        const force = 800 / (dist * dist);
+        const dx = b.x - a.x || 0.1;
+        const dy = b.y - a.y || 0.1;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const force = 1500 / (dist * dist + 1);
         const fx = (dx / dist) * force;
         const fy = (dy / dist) * force;
         a.vx -= fx; a.vy -= fy;
@@ -108,7 +111,7 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
       }
     }
 
-    // Attraction along edges
+    // Edge attraction
     edges.forEach((e) => {
       const a = nodeMap.get(e.source);
       const b = nodeMap.get(e.target);
@@ -116,59 +119,64 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const force = (dist - 100) * 0.005 * (e.strength || 0.5);
-      const fx = (dx / dist) * force;
-      const fy = (dy / dist) * force;
-      a.vx += fx; a.vy += fy;
-      b.vx -= fx; b.vy -= fy;
+      const force = (dist - 100) * 0.004 * (e.strength || 0.5);
+      a.vx += (dx / dist) * force;
+      a.vy += (dy / dist) * force;
+      b.vx -= (dx / dist) * force;
+      b.vy -= (dy / dist) * force;
     });
 
     // Center gravity
     nodes.forEach((n) => {
-      n.vx += (cx - n.x) * 0.0003;
-      n.vy += (cy - n.y) * 0.0003;
+      n.vx += (cx - n.x) * 0.002;
+      n.vy += (cy - n.y) * 0.002;
     });
 
-    // Apply velocity + damping
+    // Damping + apply
     nodes.forEach((n) => {
       if (dragRef.current.node === n) return;
       n.vx *= 0.92;
       n.vy *= 0.92;
       n.x += n.vx;
       n.y += n.vy;
+      // Soft boundary
+      n.x = Math.max(30, Math.min(w - 30, n.x));
+      n.y = Math.max(30, Math.min(h - 30, n.y));
     });
   }, []);
 
-  // Render loop
+  // Render
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d')!;
+    const dpr = window.devicePixelRatio || 1;
 
     const resize = () => {
       const rect = canvas.parentElement!.getBoundingClientRect();
-      canvas.width = rect.width * window.devicePixelRatio;
-      canvas.height = rect.height * window.devicePixelRatio;
-      canvas.style.width = rect.width + 'px';
-      canvas.style.height = rect.height + 'px';
-      ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+      const w = rect.width;
+      const h = rect.height;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      sizeRef.current = { w, h };
     };
     resize();
 
     const render = () => {
       simulate();
-      const w = canvas.width / window.devicePixelRatio;
-      const h = canvas.height / window.devicePixelRatio;
+      const { w, h } = sizeRef.current;
       const v = viewRef.current;
 
-      ctx.save();
-      ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
+      // Apply pan/zoom: translate to center, scale, translate back with pan offset
       ctx.save();
       ctx.translate(w / 2, h / 2);
       ctx.scale(v.zoom, v.zoom);
-      ctx.translate(v.panX - w / 2, v.panY - h / 2);
+      ctx.translate(-w / 2 + v.panX, -h / 2 + v.panY);
 
       const nodes = nodesRef.current;
       const edges = edgesRef.current;
@@ -180,20 +188,16 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
         const a = nodeMap.get(e.source);
         const b = nodeMap.get(e.target);
         if (!a || !b) return;
-
-        const isHighlighted = hasHighlights && highlightedNodes!.has(e.source) && highlightedNodes!.has(e.target);
-        const isDimmed = hasHighlights && !isHighlighted;
-
+        const isHi = hasHighlights && highlightedNodes!.has(e.source) && highlightedNodes!.has(e.target);
+        const isDim = hasHighlights && !isHi;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
-
-        if (isDimmed) {
+        if (isDim) {
           ctx.strokeStyle = 'rgba(99, 102, 241, 0.04)';
           ctx.lineWidth = 0.5;
-        } else if (isHighlighted) {
-          const baseColor = TYPE_COLORS[a.type] || '#6366f1';
-          ctx.strokeStyle = baseColor + 'aa';
+        } else if (isHi) {
+          ctx.strokeStyle = (TYPE_COLORS[a.type] || '#6366f1') + 'aa';
           ctx.lineWidth = 1.5 + (e.strength || 0.5) * 2;
         } else {
           ctx.strokeStyle = `rgba(99, 102, 241, ${0.08 + (e.strength || 0.5) * 0.15})`;
@@ -205,75 +209,61 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
       // Nodes
       nodes.forEach((n) => {
         const color = TYPE_COLORS[n.type] || '#6366f1';
-        const isSelected = n.id === selectedNodeId;
-        const isHighlighted = hasHighlights ? highlightedNodes!.has(n.id) : true;
-        const isDimmed = hasHighlights && !isHighlighted;
+        const isSel = n.id === selectedNodeId;
+        const isHi = hasHighlights ? highlightedNodes!.has(n.id) : true;
+        const isDim = hasHighlights && !isHi;
+        const alpha = isDim ? 0.15 : 1;
 
-        const alpha = isDimmed ? 0.15 : 1;
-
-        // Glow (enhanced for selected)
-        if (isSelected) {
-          // Pulsing glow for selected node
-          const gradient = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.radius * 4);
-          gradient.addColorStop(0, color + '60');
-          gradient.addColorStop(0.5, color + '20');
-          gradient.addColorStop(1, color + '00');
+        // Glow
+        if (isSel) {
+          const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.radius * 4);
+          g.addColorStop(0, color + '60');
+          g.addColorStop(0.5, color + '20');
+          g.addColorStop(1, color + '00');
           ctx.beginPath();
           ctx.arc(n.x, n.y, n.radius * 4, 0, Math.PI * 2);
-          ctx.fillStyle = gradient;
+          ctx.fillStyle = g;
           ctx.fill();
-        } else if (!isDimmed) {
-          const gradient = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.radius * 2.5);
-          gradient.addColorStop(0, color + '30');
-          gradient.addColorStop(1, color + '00');
+        } else if (!isDim) {
+          const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.radius * 2.5);
+          g.addColorStop(0, color + '30');
+          g.addColorStop(1, color + '00');
           ctx.beginPath();
           ctx.arc(n.x, n.y, n.radius * 2.5, 0, Math.PI * 2);
-          ctx.fillStyle = gradient;
+          ctx.fillStyle = g;
           ctx.fill();
         }
 
-        // Node circle
+        // Circle
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
         ctx.globalAlpha = alpha;
         ctx.fillStyle = color;
         ctx.fill();
-
-        if (isSelected) {
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 3;
-          ctx.stroke();
-        } else if (isHighlighted && hasHighlights) {
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-        } else {
-          ctx.strokeStyle = color + '60';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
+        if (isSel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; }
+        else if (isHi && hasHighlights) { ctx.strokeStyle = color; ctx.lineWidth = 2.5; }
+        else { ctx.strokeStyle = color + '60'; ctx.lineWidth = 2; }
+        ctx.stroke();
         ctx.globalAlpha = 1;
 
         // Label
-        if (v.zoom > 0.4 && (n.radius > 6 || isHighlighted)) {
-          ctx.font = `${isSelected ? 'bold ' : ''}11px Inter, -apple-system, sans-serif`;
-          ctx.fillStyle = isDimmed ? '#e4e5ea30' : '#e4e5ea';
+        if (v.zoom > 0.4 && (n.radius > 6 || isHi)) {
+          ctx.font = `${isSel ? 'bold ' : ''}11px Inter, -apple-system, sans-serif`;
+          ctx.fillStyle = isDim ? '#e4e5ea30' : '#e4e5ea';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          const maxLen = isSelected ? 35 : 20;
-          const label = n.title.length > maxLen ? n.title.slice(0, maxLen - 2) + '…' : n.title;
+          const maxLen = isSel ? 35 : 22;
+          const label = n.title.length > maxLen ? n.title.slice(0, maxLen - 1) + '…' : n.title;
           ctx.fillText(label, n.x, n.y + n.radius + 6);
         }
       });
 
-      ctx.restore();
       ctx.restore();
       animRef.current = requestAnimationFrame(render);
     };
 
     animRef.current = requestAnimationFrame(render);
     window.addEventListener('resize', resize);
-
     return () => {
       cancelAnimationFrame(animRef.current);
       window.removeEventListener('resize', resize);
@@ -290,7 +280,6 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
     if (node) {
       dragRef.current = { node, offsetX: node.x - x, offsetY: node.y - y, isDrag: false };
     } else {
-      // Start panning
       viewRef.current.isPanning = true;
       viewRef.current.lastX = sx;
       viewRef.current.lastY = sy;
@@ -303,10 +292,8 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
     const sy = e.clientY - rect.top;
 
     if (viewRef.current.isPanning) {
-      const dx = (sx - viewRef.current.lastX) / viewRef.current.zoom;
-      const dy = (sy - viewRef.current.lastY) / viewRef.current.zoom;
-      viewRef.current.panX += dx;
-      viewRef.current.panY += dy;
+      viewRef.current.panX += (sx - viewRef.current.lastX) / viewRef.current.zoom;
+      viewRef.current.panY += (sy - viewRef.current.lastY) / viewRef.current.zoom;
       viewRef.current.lastX = sx;
       viewRef.current.lastY = sy;
       setTooltip(null);
@@ -314,7 +301,6 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
     }
 
     const { x, y } = screenToWorld(sx, sy);
-
     if (dragRef.current.node) {
       dragRef.current.isDrag = true;
       dragRef.current.node.x = x + dragRef.current.offsetX;
@@ -334,27 +320,20 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
     }
   }, [screenToWorld, findNode]);
 
-  const handleMouseUp = useCallback((e: React.MouseEvent) => {
+  const handleMouseUp = useCallback(() => {
     if (viewRef.current.isPanning) {
       viewRef.current.isPanning = false;
       return;
     }
-
     const dragged = dragRef.current.isDrag;
     const node = dragRef.current.node;
     dragRef.current = { node: null, offsetX: 0, offsetY: 0, isDrag: false };
-
-    // If it was a click (not drag), fire onNodeClick
-    if (node && !dragged && onNodeClick) {
-      onNodeClick(node);
-    }
+    if (node && !dragged && onNodeClick) onNodeClick(node);
   }, [onNodeClick]);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    const v = viewRef.current;
-    v.zoom = Math.max(0.2, Math.min(3, v.zoom * delta));
+    viewRef.current.zoom = Math.max(0.2, Math.min(3, viewRef.current.zoom * (e.deltaY > 0 ? 0.9 : 1.1)));
   }, []);
 
   return (
@@ -365,7 +344,7 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onMouseLeave={(e) => { handleMouseUp(e as any); setTooltip(null); }}
+        onMouseLeave={() => { handleMouseUp(); setTooltip(null); }}
         onWheel={handleWheel}
       />
       {tooltip && (
@@ -374,10 +353,7 @@ export default function GraphView({ data, onNodeClick, highlightedNodes, selecte
           style={{ left: tooltip.x, top: tooltip.y, transform: 'translateX(-50%)' }}
         >
           <div className="flex items-center gap-2">
-            <div
-              className="w-2 h-2 rounded-full"
-              style={{ backgroundColor: TYPE_COLORS[tooltip.type] || '#6366f1' }}
-            />
+            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: TYPE_COLORS[tooltip.type] || '#6366f1' }} />
             <span className="text-xs text-[#e4e5ea] font-medium">{tooltip.text}</span>
           </div>
           <div className="text-[10px] text-[#8b8fa3] mt-0.5 ml-4">
