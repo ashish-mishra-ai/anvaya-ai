@@ -39,6 +39,7 @@ async def _read_upload_limited(upload: UploadFile, max_bytes: int) -> bytes:
             )
     return bytes(buf)
 
+
 router = APIRouter(prefix="/api/v1", tags=["meeting"])
 
 _whisper_lock = threading.Lock()
