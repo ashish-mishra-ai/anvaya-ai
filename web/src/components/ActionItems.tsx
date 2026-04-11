@@ -8,7 +8,7 @@ interface ActionItemsProps {
   onUpdate?: () => void;
 }
 
-const statusConfig = {
+const statusConfig: Record<string, { icon: typeof Circle; color: string; label: string }> = {
   todo: { icon: Circle, color: '#8b8fa3', label: 'To Do' },
   done: { icon: CheckSquare, color: '#22c55e', label: 'Done' },
   overdue: { icon: AlertCircle, color: '#ef4444', label: 'Overdue' },
@@ -31,7 +31,7 @@ export default function ActionItems({ items, onUpdate }: ActionItemsProps) {
   return (
     <div className="space-y-2">
       {items.slice(0, 10).map((item) => {
-        const cfg = statusConfig[item.status];
+        const cfg = statusConfig[item.status] || statusConfig.todo;
         const Icon = cfg.icon;
         return (
           <div

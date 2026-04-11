@@ -67,7 +67,7 @@ export default function HomePage() {
                       {item.title || 'Untitled'}
                     </span>
                     <span className="text-[10px] text-[#8b8fa3] shrink-0">
-                      {formatDistanceToNow(new Date(item.updated_at), { addSuffix: true })}
+                      {item.updated_at ? formatDistanceToNow(new Date(item.updated_at), { addSuffix: true }) : ''}
                     </span>
                   </button>
                 );

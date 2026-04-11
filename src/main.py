@@ -154,7 +154,10 @@ if _web_dist.is_dir():
         file_path = _web_dist / full_path
         if full_path and file_path.is_file():
             return FileResponse(str(file_path))
-        return FileResponse(str(_web_dist / "index.html"))
+        return FileResponse(
+            str(_web_dist / "index.html"),
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
 
 
 def cli() -> None:

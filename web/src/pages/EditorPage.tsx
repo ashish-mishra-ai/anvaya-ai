@@ -38,8 +38,8 @@ export default function EditorPage() {
       setTitle(existingNote.title);
       setContent(existingNote.content);
       setType(existingNote.type);
-      setIsFavorite(existingNote.is_favorite);
-      setTags(existingNote.tags || []);
+      setIsFavorite(existingNote.is_favorite ?? false);
+      setTags((existingNote.tags || []).map((t: string) => ({ id: crypto.randomUUID(), name: t, color: null })));
       setNoteId(existingNote.id);
     } else if (isNew) {
       const preTitle = searchParams.get('title');

@@ -48,7 +48,7 @@ export default function CalendarPage() {
               <div className="flex items-center gap-2 bg-[#1a1d27] border border-[#2e3144] rounded-xl px-4 py-3">
                 <Flame size={20} className="text-[#f59e0b]" />
                 <div>
-                  <div className="text-lg font-bold text-[#e4e5ea]">{stats.streak_days}</div>
+                  <div className="text-lg font-bold text-[#e4e5ea]">{stats.day_streak}</div>
                   <div className="text-[10px] text-[#8b8fa3]">day streak</div>
                 </div>
               </div>

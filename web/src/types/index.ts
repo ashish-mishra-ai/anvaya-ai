@@ -57,6 +57,7 @@ export interface Connection {
 export interface ActionItem {
   id: string;
   note_id: string;
+  note_title?: string;
   text: string;
   status: string;
   due_date?: string;

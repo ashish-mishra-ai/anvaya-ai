@@ -44,7 +44,7 @@ export default function NoteCard({ note }: NoteCardProps) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 flex-wrap">
           {note.tags?.slice(0, 3).map((tag) => (
-            <TagBadge key={tag.id} name={tag.name} color={tag.color} small />
+            <TagBadge key={String(tag)} name={String(tag)} color={null} small />
           ))}
           {(note.tags?.length || 0) > 3 && (
             <span className="text-[10px] text-[#8b8fa3]">+{note.tags.length - 3}</span>

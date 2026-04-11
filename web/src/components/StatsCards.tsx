@@ -43,7 +43,7 @@ export default function StatsCards({ stats, loading }: StatsCardsProps) {
               {loading ? (
                 <div className="w-12 h-7 bg-[#242736] rounded animate-pulse" />
               ) : (
-                stats?.[key] ?? 0
+                (stats as any)?.[key] ?? 0
               )}
             </div>
             <div className="text-xs text-[#8b8fa3] mt-1">{label}</div>
