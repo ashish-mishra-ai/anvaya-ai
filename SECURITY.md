@@ -14,7 +14,7 @@ We take security seriously. If you discover a vulnerability, please report it re
 
 **DO NOT** open a public GitHub issue for security vulnerabilities.
 
-Instead, please email: **security@anvaya.dev**
+Instead, please email: **ashish.mishra.ai@icloud.com**
 
 Include:
 - Description of the vulnerability
