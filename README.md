@@ -8,7 +8,7 @@
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12+-blue.svg)](https://python.org)
-[![CI](https://img.shields.io/github/actions/workflow/status/anvaya-ai/anvaya/ci.yml?label=CI)](https://github.com/anvaya-ai/anvaya/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/ashish-mishra-ai/anvaya-ai/ci.yml?label=CI)](https://github.com/ashish-mishra-ai/anvaya-ai/actions)
 [![codecov](https://img.shields.io/badge/coverage-80%25+-green.svg)]()
 
 [Features](#features) · [Quick Start](#quick-start) · [Documentation](#documentation) · [Contributing](#contributing)
@@ -171,9 +171,9 @@ ai:
 
 We love contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
-- 🐛 [Report a bug](https://github.com/anvaya-ai/anvaya/issues/new?template=bug_report.yml)
-- 💡 [Request a feature](https://github.com/anvaya-ai/anvaya/issues/new?template=feature_request.yml)
-- 📖 [Improve docs](https://github.com/anvaya-ai/anvaya/issues?q=label%3Adocumentation)
+- 🐛 [Report a bug](https://github.com/ashish-mishra-ai/anvaya-ai/issues/new?template=bug_report.yml)
+- 💡 [Request a feature](https://github.com/ashish-mishra-ai/anvaya-ai/issues/new?template=feature_request.yml)
+- 📖 [Improve docs](https://github.com/ashish-mishra-ai/anvaya-ai/issues?q=label%3Adocumentation)
 
 ## Security
 

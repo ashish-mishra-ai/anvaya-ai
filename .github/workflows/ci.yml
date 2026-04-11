@@ -78,10 +78,10 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@d13e7dc7e72c37e93fcba47e96f74efd8a1063d0 # v3
         with:
           languages: python, javascript
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@d13e7dc7e72c37e93fcba47e96f74efd8a1063d0 # v3
 
   gitleaks:
     name: "🔑 Secret Scanning"
@@ -214,7 +214,7 @@ jobs:
           severity: "CRITICAL,HIGH"
 
       - name: Upload Trivy scan to GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@d13e7dc7e72c37e93fcba47e96f74efd8a1063d0 # v3
         if: always()
         with:
           sarif_file: "trivy-results.sarif"

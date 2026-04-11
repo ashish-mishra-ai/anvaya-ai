@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-04-11
+
+### Added
+- **Iteration 1: Graph-Aware RAG** — Chat follows knowledge graph connections 2 hops deep, pulling in cross-cutting context that flat search misses
+- **Iteration 2: Entity Knowledge Graph** — Extracts people, projects, technologies, decisions, metrics as first-class entities with co-occurrence relationships
+- **Iteration 3: Temporal Awareness** — Auto-detects time expressions ("last week", "since March", "yesterday") in chat and search queries
+- **Iteration 4: Community Detection** — Label propagation clusters related notes into communities; proactive insights engine (5 types: overdue actions, hidden connections, orphan notes, stale hubs, trending entities)
+- **Iteration 5: Cognitive Memory** — 4-tier memory system (sensory→episodic→semantic→procedural) with spreading activation; accessing a note boosts connected notes
+- **Iteration 6: Compounding Intelligence** — Chat answers that synthesize from 2+ notes via graph traversal are auto-saved as "insight" notes, indexed and connected back to sources. Every interaction makes the graph smarter.
+- Entity CRUD API endpoints (`/api/v1/entities/`)
+- Proactive insights API (`/api/v1/insights/`)
+- Community detection API (`/api/v1/communities/`)
+- Memory tier API (`/api/v1/memory/`)
+- Delete button on note cards with confirmation dialog
+- Graph API now returns AI explanations and note titles
+- Chat responses include `graph_hops` count and `compounded` insight info
+- Purple sparkle badge in chat UI when an answer is compounded
+
+### Fixed
+- FTS5 crash on special characters in search queries (periods, dots)
+- Bedrock model prefix duplication across all 9 AI modules
+- TypeScript build errors in frontend components
+- Graph API returning raw UUIDs instead of note titles
+- Memory `record_access` crash on databases without new columns
+
+### Changed
+- Default LLM switched to Qwen 3 1.7B (better quality than Qwen 2.5 1.5B, 3x faster than Gemma 4 E2B on CPU)
+- Test suite expanded from 0 to 115 tests across 13 files
+
 ## [0.1.0] - 2026-03-30
 
 ### Added
@@ -22,8 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dark-themed React dashboard (7 pages, 11 components)
 - Multi-provider AI support (Ollama, OpenAI, Anthropic, Bedrock)
 - JWT authentication (optional)
-- REST API with 25 endpoints
-- Docker support
+- REST API with 25+ endpoints
+- Docker support (standard + all-in-one with Ollama)
 - Full OSS community files (Apache 2.0)
-- GitHub Actions CI/CD with SAST, SCA, CodeQL
+- GitHub Actions CI/CD with SAST, SCA, CodeQL, Trivy, cosign
 - Pre-commit hooks (ruff, bandit, gitleaks)
+- Dependabot (4 ecosystems: pip, npm, actions, docker)
+- OpenSSF Scorecard workflow

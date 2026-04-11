@@ -1,6 +1,6 @@
 [project]
 name = "anvaya"
-version = "0.1.0"
+version = "0.2.0"
 description = "Your AI-Powered Second Brain — open-source, self-hostable, lightweight"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -112,3 +112,10 @@ exclude_lines = [
     "if __name__ == .__main__.",
     "if TYPE_CHECKING:",
 ]
+
+[project.urls]
+Homepage = "https://github.com/ashish-mishra-ai/anvaya-ai"
+Documentation = "https://github.com/ashish-mishra-ai/anvaya-ai#readme"
+Repository = "https://github.com/ashish-mishra-ai/anvaya-ai"
+Issues = "https://github.com/ashish-mishra-ai/anvaya-ai/issues"
+Changelog = "https://github.com/ashish-mishra-ai/anvaya-ai/blob/main/CHANGELOG.md"
