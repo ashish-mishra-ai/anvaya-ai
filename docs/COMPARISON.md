@@ -1,5 +1,7 @@
 # Product comparison
 
+This file is **tracked in git** (exception in `.gitignore`), so links from the repo [README](https://github.com/ashish-mishra-ai/anvaya-ai/blob/main/README.md) resolve on GitHub.
+
 High-level feature comparison with common note-taking and AI tools. See the [README](../README.md) for Anvaya’s positioning and quick start.
 
 | Feature | Anvaya | Obsidian + AI | Mem | Notion AI | Reflect |

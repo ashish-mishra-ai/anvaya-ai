@@ -6,6 +6,8 @@
 
 *Open-source · Self-hostable · Knowledge-graph-powered · Runs locally*
 
+*Release on `main`: **[v0.3.1](CHANGELOG.md)** (see `pyproject.toml`). Features below match that tree.*
+
 <br/>
 
 [![CI](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml)
@@ -135,7 +137,7 @@ Anvaya uses a **seven-layer intelligence architecture** inspired by cognitive sc
 | **Cognitive Memory** | 4 memory tiers (sensory → episodic → semantic → procedural) with decay + spreading activation | Accessing one note boosts connected notes — the same mechanism human associative memory uses. |
 | **Compounding Intelligence** | Synthesized answers auto-saved as new insight notes with source attribution + embeddings | Your 100th question benefits from the answers to your first 99. The graph compounds with use. |
 
-### Retrieval pipeline (v0.3)
+### Retrieval pipeline
 
 Hybrid search is the default on `GET /api/v1/search`. Chat runs the same retrieval path; when CRAG-style retrieval confidence is low, the server expands through the graph before answering.
 
@@ -182,7 +184,7 @@ flowchart LR
 | **LLM** | LiteLLM gateway | One interface to Ollama, OpenAI, Anthropic, AWS Bedrock, Groq |
 | **Frontend** | React 19 + TypeScript + Tailwind v4 | 7 pages, 11 components, force-directed knowledge graph visualization |
 | **Build** | Vite | Sub-second HMR, optimized production bundles |
-| **AI Engine** | ~29 Python modules under `src/ai/` | Hybrid retrieval, graph RAG, **CRAG** gating, entity extraction + **resolution**, temporal parsing, communities, cognitive memory, compounding, meeting intelligence, weekly digest, blind spots, contradictions, optional traces |
+| **AI Engine** | 28 Python modules under `src/ai/` (excluding `__init__.py`) | Hybrid retrieval, graph RAG, **CRAG** gating, entity extraction + **resolution**, temporal parsing, communities, cognitive memory, compounding, meeting intelligence, weekly digest, blind spots, contradictions, optional traces |
 | **Agents & chat apps** | MCP (`anvaya-mcp`), optional bridge | stdio/SSE MCP; Telegram/Discord whitelist bots calling the same HTTP API |
 
 ### Resource footprint
