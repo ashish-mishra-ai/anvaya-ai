@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS notes (
     content TEXT NOT NULL DEFAULT '',
     folder_id TEXT,
     is_favorite INTEGER DEFAULT 0,
+    memory_tier TEXT DEFAULT 'sensory',  -- sensory, episodic, semantic, procedural
+    activation REAL DEFAULT 0.5,  -- 0.0 to 1.0, current activation level
+    access_count INTEGER DEFAULT 0,
+    last_accessed TEXT,
     created_at TEXT DEFAULT (datetime('now')),
     updated_at TEXT DEFAULT (datetime('now')),
     deleted_at TEXT,
@@ -142,6 +146,30 @@ CREATE TABLE IF NOT EXISTS connections (
     created_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY (source_note_id) REFERENCES notes(id),
     FOREIGN KEY (target_note_id) REFERENCES notes(id)
+);
+
+-- Entity Knowledge Graph
+CREATE TABLE IF NOT EXISTS entities (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    normalized_name TEXT NOT NULL,
+    type TEXT NOT NULL,  -- person, project, technology, decision, team, metric, concept
+    first_seen TEXT DEFAULT (datetime('now')),
+    last_seen TEXT DEFAULT (datetime('now')),
+    mention_count INTEGER DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_entities_type ON entities(type);
+CREATE INDEX IF NOT EXISTS idx_entities_normalized ON entities(normalized_name);
+
+CREATE TABLE IF NOT EXISTS entity_mentions (
+    entity_id TEXT NOT NULL,
+    note_id TEXT NOT NULL,
+    context TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (entity_id, note_id),
+    FOREIGN KEY (entity_id) REFERENCES entities(id),
+    FOREIGN KEY (note_id) REFERENCES notes(id)
 );
 
 -- Action Items
@@ -357,6 +385,10 @@ async def _migrate_add_columns(db: aiosqlite.Connection) -> None:
         ("tags", "decay_rate", "ALTER TABLE tags ADD COLUMN decay_rate REAL DEFAULT 0.02"),
         ("people", "metadata", "ALTER TABLE people ADD COLUMN metadata JSON DEFAULT '{}'"),
         ("digests", "metadata", "ALTER TABLE digests ADD COLUMN metadata JSON DEFAULT '{}'"),
+        ("notes", "memory_tier", "ALTER TABLE notes ADD COLUMN memory_tier TEXT DEFAULT 'sensory'"),
+        ("notes", "activation", "ALTER TABLE notes ADD COLUMN activation REAL DEFAULT 0.5"),
+        ("notes", "access_count", "ALTER TABLE notes ADD COLUMN access_count INTEGER DEFAULT 0"),
+        ("notes", "last_accessed", "ALTER TABLE notes ADD COLUMN last_accessed TEXT"),
     ]
     for table, column, sql in migrations:
         try:

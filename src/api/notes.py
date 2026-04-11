@@ -200,6 +200,15 @@ async def get_note(
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Note not found")
+
+    # Record access for spreading activation
+    try:
+        from src.ai.memory import record_access
+        import asyncio
+        asyncio.create_task(record_access(note_id))
+    except Exception:
+        pass  # Non-critical
+
     return await _note_row_to_response(rows[0])
 
 

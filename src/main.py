@@ -84,6 +84,8 @@ from src.api.stats import router as stats_router
 from src.api.settings import router as settings_router
 from src.api.style import router as style_router
 from src.api.briefs import router as briefs_router
+from src.api.entities import router as entities_router
+from src.api.insights import router as insights_router
 
 app.include_router(notes_router)
 app.include_router(objects_router)
@@ -98,6 +100,8 @@ app.include_router(stats_router)
 app.include_router(settings_router)
 app.include_router(style_router, prefix="/api/v1")
 app.include_router(briefs_router)
+app.include_router(entities_router)
+app.include_router(insights_router)
 
 # Auth router (login endpoint)
 from src.auth import get_current_user, create_access_token, verify_password, hash_password

@@ -85,7 +85,7 @@ async def test_delete_note(client):
     note_id = create_resp.json()["id"]
 
     resp = await client.delete(f"/api/v1/notes/{note_id}")
-    assert resp.status_code == 200
+    assert resp.status_code == 204
 
     # Should not appear in list
     list_resp = await client.get("/api/v1/notes")

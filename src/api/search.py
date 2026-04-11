@@ -108,9 +108,21 @@ async def search(
     q: str = Query(..., min_length=1, description="Search query"),
     mode: SearchMode = Query(SearchMode.hybrid, description="Search mode"),
     limit: int = Query(20, ge=1, le=100),
+    date_from: str | None = Query(None, description="Filter: notes created on or after (YYYY-MM-DD)"),
+    date_to: str | None = Query(None, description="Filter: notes created on or before (YYYY-MM-DD)"),
     _user: str | None = Depends(get_current_user),
 ) -> SearchResponse:
-    """Search notes using keyword, semantic, or hybrid mode."""
+    """Search notes using keyword, semantic, or hybrid mode with optional date filter."""
+
+    # Auto-detect temporal expressions if no explicit date params
+    if not date_from and not date_to:
+        try:
+            from src.ai.temporal import parse_temporal_expression, strip_temporal_from_query
+            date_from, date_to = parse_temporal_expression(q)
+            if date_from or date_to:
+                q = strip_temporal_from_query(q) or q  # Keep original if stripping empties it
+        except Exception:
+            pass
     results: list[SearchResult] = []
     highlights_map: dict[str, list[str]] = {}
 
@@ -137,13 +149,20 @@ async def search(
         note_ids = [nid for nid, _ in fused]
         scores = {nid: score for nid, score in fused}
 
-    # Fetch full note data
+    # Fetch full note data (with optional date filter)
     db = await get_db()
     for nid in note_ids:
         rows = await db.execute_fetchall(
             "SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (nid,)
         )
         if rows:
+            # Apply date filter
+            if date_from or date_to:
+                created = rows[0]["created_at"][:10]
+                if date_from and created < date_from:
+                    continue
+                if date_to and created > date_to:
+                    continue
             note_resp = await _note_to_response(rows[0])
             results.append(
                 SearchResult(

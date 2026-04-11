@@ -105,6 +105,13 @@ async def process_note(note_id: str) -> None:
             except Exception as e:
                 logger.warning("Auto-tag failed for note %s: %s", note_id, e)
 
+        # 3.5. Entity extraction (requires LLM)
+        try:
+            from src.ai.entities import extract_entities
+            await extract_entities(note_id)
+        except Exception as e:
+            logger.warning("Entity extraction failed for note %s: %s", note_id, e)
+
         # 4. Meeting intelligence (only for meeting-type notes)
         if cfg.features.meeting_intelligence:
             try:

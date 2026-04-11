@@ -30,7 +30,19 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
     cfg = get_config()
     db = await get_db()
 
-    # Phase 1: Gather seed notes via hybrid search
+    # Phase 1: Parse temporal expressions
+    date_from, date_to = None, None
+    search_query = message
+    try:
+        from src.ai.temporal import parse_temporal_expression, strip_temporal_from_query
+        date_from, date_to = parse_temporal_expression(message)
+        if date_from or date_to:
+            search_query = strip_temporal_from_query(message)
+            logger.info("Temporal filter: %s to %s (query: %s)", date_from, date_to, search_query)
+    except Exception as e:
+        logger.warning("Temporal parsing failed: %s", e)
+
+    # Phase 2: Gather seed notes via hybrid search
     seed_note_ids: list[str] = []
 
     # If a specific note is given as context, include it first
@@ -48,12 +60,12 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
         from src.utils.vectors import reciprocal_rank_fusion
 
         # Sanitize query for FTS5 — strip special chars, keep words
-        sanitized = re.sub(r'[^\w\s]', ' ', message).strip()
+        sanitized = re.sub(r'[^\w\s]', ' ', search_query).strip()
         words = [w for w in sanitized.split() if len(w) > 2]
         fts_query = " OR ".join(words[:8]) if words else sanitized
 
         kw_results = await keyword_search(fts_query, limit=10)
-        sem_results = await semantic_search(message, limit=10)
+        sem_results = await semantic_search(search_query, limit=10)
 
         kw_ranked = [(nid, score) for nid, score, _ in kw_results]
         fused = reciprocal_rank_fusion(kw_ranked, sem_results)
@@ -64,6 +76,23 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
             if nid not in existing_ids:
                 seed_note_ids.append(nid)
                 existing_ids.add(nid)
+
+        # Apply temporal filter — remove notes outside date range
+        if date_from or date_to:
+            filtered = []
+            for nid in seed_note_ids:
+                rows = await db.execute_fetchall(
+                    "SELECT created_at FROM notes WHERE id = ?", (nid,)
+                )
+                if rows:
+                    created = rows[0]["created_at"][:10]  # YYYY-MM-DD
+                    if date_from and created < date_from:
+                        continue
+                    if date_to and created > date_to:
+                        continue
+                filtered.append(nid)
+            if filtered:  # Only apply filter if we still have results
+                seed_note_ids = filtered
 
     except Exception as e:
         logger.warning("Search failed during chat: %s", e)
@@ -106,8 +135,17 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
                 context_parts.append(f"[Note: {rows[0]['title']}]\n{content_preview}")
         context_str = "\n\n---\n\n".join(context_parts) if context_parts else "No relevant notes found."
 
-    # Phase 3: Build prompt with graph-aware context
-    system_prompt = """You are Anvaya, an AI second brain assistant that helps users understand their notes and discover hidden connections.
+    # Phase 4: Build prompt with graph-aware context
+    temporal_hint = ""
+    if date_from or date_to:
+        temporal_hint = f"\nNote: The user is asking about a specific time period"
+        if date_from:
+            temporal_hint += f" (from {date_from})"
+        if date_to:
+            temporal_hint += f" (to {date_to})"
+        temporal_hint += ". Focus on information from that period.\n"
+
+    system_prompt = f"""You are Anvaya, an AI second brain assistant that helps users understand their notes and discover hidden connections.{temporal_hint}
 
 You have access to the user's notes along with their knowledge graph connections. Notes may be:
 - Direct matches (found by search)
