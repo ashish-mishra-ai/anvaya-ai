@@ -33,13 +33,9 @@
 
 <br/>
 
-[How It Works](#how-it-works) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Features](#features) · [Security](#security) · [Contributing](#contributing)
+[At a glance](#at-a-glance) · [Quick Start](#quick-start) · [How It Works](#how-it-works) · [Architecture](#architecture) · [Features](#features) · [Comparison](#comparison) · [Security](#security) · [Contributing](#contributing)
 
 </div>
-
----
-
-> **v0.3** ships a full hybrid retrieval stack (FTS5 BM25 + **sqlite-vec** dense search + **RRF** + **FlashRank** reranking), **CRAG-style** chat when retrieval confidence is low, an **MCP** server for agents and IDEs, optional **Telegram/Discord** bridge, **meeting transcription** (API + Chat mic with `anvaya[meeting]`), **LLM-assisted entity resolution**, and **opt-in** JSONL observability. Details: [Retrieval stack](#retrieval-stack-03) · [MCP, bridge, meeting](#mcp-bridge-meeting-and-observability).
 
 ---
 
@@ -55,112 +51,16 @@ The result: a second brain that surfaces connections you'd never find, answers q
 
 ---
 
-## How It Works
+## At a glance
 
-Anvaya uses a **seven-layer intelligence architecture** inspired by cognitive science and modern graph-based retrieval research. Each layer builds on the one below it — every interaction makes the system smarter.
+- **Hybrid retrieval** — FTS5 BM25 + sqlite-vec ANN + RRF + FlashRank (numpy fallback if the vec extension does not load)
+- **Chat** — Same stack as search, plus **CRAG**: extra graph expansion when retrieval confidence is low, with explicit low-confidence hints
+- **MCP** — `anvaya-mcp` (stdio or SSE) so agents and IDEs query your graph with tools + a graph resource
+- **Optional add-ons** — Telegram/Discord bridge (user-ID whitelist), local meeting STT (`anvaya[meeting]`), append-only JSONL traces (`ANVAYA_OBSERVABILITY=1`)
+- **Entities** — Extraction plus LLM-assisted resolution for near-duplicate nodes
+- **Privacy-by-default** — Local ONNX embeddings; only answer *synthesis* hits your LLM — see [Local-first privacy](#local-first-privacy-guardrails)
 
-<div align="center">
-
-<img src="docs/architecture-layers.svg" alt="Anvaya Intelligence Architecture — 7 layers from hybrid search to compounding intelligence" width="800"/>
-
-</div>
-
-### What this means in practice
-
-| Layer | What It Does | Why It Matters |
-|-------|-------------|----------------|
-| **Foundation** | **FTS5** BM25 + **sqlite-vec** ANN (numpy fallback) + ONNX embeddings + **RRF** fusion + **FlashRank** reranking | Lexical + dense retrieval merged and re-scored locally. No Elasticsearch, no cloud vector DB — one SQLite file, optional cross-encoder model cache under `data/models/`. |
-| **Graph-Aware RAG** | 2-hop traversal from each search hit through the knowledge graph | Finds contextually related notes that flat vector search completely misses. Cross-cutting questions get dramatically better answers. |
-| **Entity Knowledge Graph** | Extracts people, projects, technologies, decisions, metrics as first-class graph nodes | "What decisions involved Sarah?" works across all note types without manual tagging. |
-| **Temporal Awareness** | Parses natural language time expressions into date ranges | "What did I decide last week" or "notes since March" just works — no date-picker needed. |
-| **Community Detection** | Label propagation clusters notes into topic communities | Generates proactive insights: blind spots, emerging themes, cross-community bridges. |
-| **Cognitive Memory** | 4 memory tiers (sensory → episodic → semantic → procedural) with decay + spreading activation | Accessing one note boosts connected notes — the same mechanism human associative memory uses. |
-| **Compounding Intelligence** | Synthesized answers auto-saved as new insight notes with source attribution + embeddings | Your 100th question benefits from the answers to your first 99. The graph compounds with use. |
-
----
-
-## Architecture
-
-<div align="center">
-
-<img src="docs/architecture-system.svg" alt="Anvaya System Architecture — Frontend, API, AI Engine, LLM Gateway, Storage, Embeddings" width="800"/>
-
-</div>
-
-| Component | Technology | Details |
-|-----------|-----------|---------|
-| **Backend** | Python 3.12 + FastAPI | Async, fully typed, ~66 REST endpoints across 16 API modules |
-| **Database** | SQLite + FTS5 + sqlite-vec | Zero-config, embedded: BM25, ANN vectors, and graph in one file |
-| **Embeddings** | ONNX `all-MiniLM-L6-v2` | 30MB, CPU-only, always local — no PyTorch, no GPU required |
-| **LLM** | LiteLLM gateway | One interface to Ollama, OpenAI, Anthropic, AWS Bedrock, Groq |
-| **Frontend** | React 19 + TypeScript + Tailwind v4 | 7 pages, 11 components, force-directed knowledge graph visualization |
-| **Build** | Vite | Sub-second HMR, optimized production bundles |
-| **AI Engine** | ~29 Python modules under `src/ai/` | Hybrid retrieval, graph RAG, **CRAG** gating, entity extraction + **resolution**, temporal parsing, communities, cognitive memory, compounding, meeting intelligence, weekly digest, blind spots, contradictions, optional traces |
-| **Agents & chat apps** | MCP (`anvaya-mcp`), optional bridge | stdio/SSE MCP; Telegram/Discord whitelist bots calling the same HTTP API |
-
-### Resource footprint
-
-| Metric | Value |
-|--------|-------|
-| Install size | < 100 MB (excluding LLM) |
-| Memory (idle) | < 200 MB |
-| Startup time | ~ 3 seconds |
-| Embedding model | 30 MB ONNX (CPU) |
-| Database | Single SQLite file |
-| External dependencies | Zero (optionally: an LLM) |
-
----
-
-## Retrieval stack (0.3)
-
-| Layer | Technology |
-|-------|------------|
-| Lexical | SQLite **FTS5** BM25 |
-| Dense | **sqlite-vec** vec0 ANN (automatic **numpy** fallback if the extension cannot load) |
-| Fusion | **Reciprocal Rank Fusion** (RRF) |
-| Re-rank | **FlashRank** cross-encoder (ONNX, local cache under `data/models/flashrank`) |
-
-Hybrid search is the default on `GET /api/v1/search`. Chat uses the same pipeline plus **CRAG-style** expansion when retrieval confidence is low.
-
----
-
-## MCP, bridge, meeting, and observability
-
-### MCP (`anvaya-mcp`)
-
-| | |
-|---|---|
-| **stdio** | `anvaya-mcp --transport stdio` — Claude Desktop / Cursor (set `ANVAYA_CONFIG` or run from project root so `config.yaml` resolves). |
-| **SSE** | `anvaya-mcp --transport sse --port 8765` — remote MCP clients over HTTP. |
-
-**Tools:** `search_graph` (hybrid pipeline), `get_note_by_id`, `get_related_nodes` (1–2 hop graph context), `create_insight` (new note + background graph processing). **Resource:** `anvaya://graph/viz` — live graph JSON for visualization clients.
-
-### Bridge (Telegram / Discord)
-
-`pip install 'anvaya[bridge]'`, then set `ANVAYA_BRIDGE_MODE` (`telegram` or `discord`), the bot token (`ANVAYA_TELEGRAM_BOT` / `ANVAYA_DISCORD_BOT`), and **numeric allowlists** (`ANVAYA_TELEGRAM_IDS` / `ANVAYA_DISCORD_IDS`, comma-separated). Point `ANVAYA_BRIDGE_API` at your public API URL; optional `ANVAYA_BRIDGE_TOKEN` if the API expects JWT.
-
-- **`/ask …`** — runs hybrid search and returns matching note titles (Telegram up to ~4k chars; Discord ~2k).
-- **Plain text** — saved as an inbox note (`Inbox from Telegram` / `Inbox from Discord`).
-- **Voice (Telegram)** — replies with a hint to use `POST /api/v1/meeting/transcribe` when meeting extras are installed.
-
-Expose the API with **[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation/)**: `cloudflared tunnel --url http://127.0.0.1:8080` (no router port forwarding).
-
-### Meeting transcription
-
-Install **`pip install 'anvaya[meeting]'`** (pulls in faster-whisper). The API exposes **`POST /api/v1/meeting/transcribe`** (multipart audio: webm/ogg/wav). The **Chat** UI can record from the microphone and attach a transcript as a meeting note. Tune **`ANVAYA_WHISPER_MODEL`**, **`ANVAYA_WHISPER_DEVICE`**, **`ANVAYA_WHISPER_COMPUTE`** if needed.
-
-### Observability
-
-Set **`ANVAYA_OBSERVABILITY=1`** to append structured JSON lines to **`data/observability/traces.jsonl`** (search spans, LLM spans — import into LangSmith, Arize Phoenix, or your own pipeline). No cloud telemetry is sent by default.
-
----
-
-## Local-first privacy guardrails
-
-- **Embeddings** run on-device (ONNX MiniLM); note text for search is never sent to a cloud embedding API unless you explicitly switch `embeddings.provider` in config.
-- **Hybrid retrieval** scores happen locally; only chat *synthesis* calls your configured LLM (Ollama, OpenAI, Bedrock, etc.).
-- **Sanitization before the LLM**: chat prompts use truncated note excerpts and graph edge explanations — not your full database. Optional bridge bots should use HTTPS tunnels and **never** disable the user-ID whitelist on production accounts.
-- **No product telemetry** in the server; observability is **opt-in** and writes only to paths you control.
+**Works with:** Ollama · OpenAI · Anthropic · AWS Bedrock · Groq · MCP clients · Telegram · Discord
 
 ---
 
@@ -197,7 +97,7 @@ cd web && npm ci && npm run build && cd ..
 uvicorn src.main:app --host 0.0.0.0 --port 8080
 ```
 
-### LLM Configuration
+### LLM configuration
 
 Anvaya defaults to **Ollama** — free, local, fully private. Switch providers via environment variables or the Settings UI:
 
@@ -210,6 +110,145 @@ Anvaya defaults to **Ollama** — free, local, fully private. Switch providers v
 | Groq | `ANVAYA_AI_PROVIDER=groq` · `ANVAYA_AI_MODEL=llama-3.1-8b-instant` · `ANVAYA_AI_API_KEY=gsk_...` |
 
 > **Note:** Embeddings always run locally via ONNX regardless of LLM choice. Your notes never leave your machine for search.
+
+---
+
+## How It Works
+
+Anvaya uses a **seven-layer intelligence architecture** inspired by cognitive science and modern graph-based retrieval research. Each layer builds on the one below it — every interaction makes the system smarter.
+
+<div align="center">
+
+<img src="docs/architecture-layers.svg" alt="Anvaya Intelligence Architecture — 7 layers from hybrid search to compounding intelligence" width="800"/>
+
+</div>
+
+### What this means in practice
+
+| Layer | What It Does | Why It Matters |
+|-------|-------------|----------------|
+| **Foundation** | **FTS5** BM25 + **sqlite-vec** ANN (numpy fallback) + ONNX embeddings + **RRF** fusion + **FlashRank** reranking | Lexical + dense retrieval merged and re-scored locally. No Elasticsearch, no cloud vector DB — one SQLite file, optional cross-encoder model cache under `data/models/`. |
+| **Graph-Aware RAG** | 2-hop traversal from each search hit through the knowledge graph | Finds contextually related notes that flat vector search completely misses. Cross-cutting questions get dramatically better answers. |
+| **Entity Knowledge Graph** | Extracts people, projects, technologies, decisions, metrics as first-class graph nodes | "What decisions involved Sarah?" works across all note types without manual tagging. |
+| **Temporal Awareness** | Parses natural language time expressions into date ranges | "What did I decide last week" or "notes since March" just works — no date-picker needed. |
+| **Community Detection** | Label propagation clusters notes into topic communities | Generates proactive insights: blind spots, emerging themes, cross-community bridges. |
+| **Cognitive Memory** | 4 memory tiers (sensory → episodic → semantic → procedural) with decay + spreading activation | Accessing one note boosts connected notes — the same mechanism human associative memory uses. |
+| **Compounding Intelligence** | Synthesized answers auto-saved as new insight notes with source attribution + embeddings | Your 100th question benefits from the answers to your first 99. The graph compounds with use. |
+
+### Retrieval pipeline (v0.3)
+
+Hybrid search is the default on `GET /api/v1/search`. Chat runs the same retrieval path; when CRAG-style retrieval confidence is low, the server expands through the graph before answering.
+
+```mermaid
+flowchart LR
+  Q[Query] --> L[FTS5 BM25]
+  Q --> D[sqlite-vec ANN]
+  L --> RRF[RRF fusion]
+  D --> RRF
+  RRF --> FR[FlashRank rerank]
+  FR --> C{Low confidence?}
+  C -->|yes| G[Graph expand + CRAG]
+  C -->|no| A[Context to LLM]
+  G --> A
+```
+
+<details>
+<summary><strong>Stack reference</strong> (same as diagram)</summary>
+
+| Stage | Technology |
+|-------|------------|
+| Lexical | SQLite **FTS5** BM25 |
+| Dense | **sqlite-vec** vec0 ANN (**numpy** fallback if the extension cannot load) |
+| Fusion | **Reciprocal Rank Fusion** (RRF) |
+| Re-rank | **FlashRank** cross-encoder (ONNX, cache under `data/models/flashrank`) |
+
+</details>
+
+---
+
+## Architecture
+
+<div align="center">
+
+<img src="docs/architecture-system.svg" alt="Anvaya System Architecture — Frontend, API, AI Engine, LLM Gateway, Storage, Embeddings" width="800"/>
+
+</div>
+
+| Component | Technology | Details |
+|-----------|-----------|---------|
+| **Backend** | Python 3.12 + FastAPI | Async, fully typed, ~66 REST endpoints across 16 API modules |
+| **Database** | SQLite + FTS5 + sqlite-vec | Zero-config, embedded: BM25, ANN vectors, and graph in one file |
+| **Embeddings** | ONNX `all-MiniLM-L6-v2` | 30MB, CPU-only, always local — no PyTorch, no GPU required |
+| **LLM** | LiteLLM gateway | One interface to Ollama, OpenAI, Anthropic, AWS Bedrock, Groq |
+| **Frontend** | React 19 + TypeScript + Tailwind v4 | 7 pages, 11 components, force-directed knowledge graph visualization |
+| **Build** | Vite | Sub-second HMR, optimized production bundles |
+| **AI Engine** | ~29 Python modules under `src/ai/` | Hybrid retrieval, graph RAG, **CRAG** gating, entity extraction + **resolution**, temporal parsing, communities, cognitive memory, compounding, meeting intelligence, weekly digest, blind spots, contradictions, optional traces |
+| **Agents & chat apps** | MCP (`anvaya-mcp`), optional bridge | stdio/SSE MCP; Telegram/Discord whitelist bots calling the same HTTP API |
+
+### Resource footprint
+
+| Metric | Value |
+|--------|-------|
+| Install size | < 100 MB (excluding LLM) |
+| Memory (idle) | < 200 MB |
+| Startup time | ~ 3 seconds |
+| Embedding model | 30 MB ONNX (CPU) |
+| Database | Single SQLite file |
+| External dependencies | Zero (optionally: an LLM) |
+
+---
+
+## Optional integrations
+
+Expand for MCP, messaging bridge, meeting STT, and observability (operators & power users).
+
+<details>
+<summary><strong>MCP</strong> — <code>anvaya-mcp</code> for Claude Desktop, Cursor, remote SSE</summary>
+
+| | |
+|---|---|
+| **stdio** | `anvaya-mcp --transport stdio` — set `ANVAYA_CONFIG` or run from project root so `config.yaml` resolves. |
+| **SSE** | `anvaya-mcp --transport sse --port 8765` — remote MCP clients over HTTP. |
+
+**Tools:** `search_graph` (hybrid pipeline), `get_note_by_id`, `get_related_nodes` (1–2 hop graph context), `create_insight` (new note + background graph processing). **Resource:** `anvaya://graph/viz` — live graph JSON for visualization clients.
+
+</details>
+
+<details>
+<summary><strong>Telegram / Discord bridge</strong> — whitelist + <code>/ask</code></summary>
+
+`pip install 'anvaya[bridge]'`, then set `ANVAYA_BRIDGE_MODE` (`telegram` or `discord`), the bot token (`ANVAYA_TELEGRAM_BOT` / `ANVAYA_DISCORD_BOT`), and **numeric allowlists** (`ANVAYA_TELEGRAM_IDS` / `ANVAYA_DISCORD_IDS`, comma-separated). Point `ANVAYA_BRIDGE_API` at your public API URL; optional `ANVAYA_BRIDGE_TOKEN` if the API expects JWT.
+
+- **`/ask …`** — hybrid search, matching note titles (Telegram up to ~4k chars; Discord ~2k).
+- **Plain text** — saved as an inbox note (`Inbox from Telegram` / `Inbox from Discord`).
+- **Voice (Telegram)** — hints to use `POST /api/v1/meeting/transcribe` when meeting extras are installed.
+
+Expose the API with **[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation/)**: `cloudflared tunnel --url http://127.0.0.1:8080` (no router port forwarding).
+
+</details>
+
+<details>
+<summary><strong>Meeting transcription</strong> — API + Chat mic</summary>
+
+Install **`pip install 'anvaya[meeting]'`** (faster-whisper). **`POST /api/v1/meeting/transcribe`** accepts multipart audio (webm/ogg/wav). The **Chat** UI can record from the microphone and create a meeting note. Tune **`ANVAYA_WHISPER_MODEL`**, **`ANVAYA_WHISPER_DEVICE`**, **`ANVAYA_WHISPER_COMPUTE`** if needed.
+
+</details>
+
+<details>
+<summary><strong>Observability</strong> — opt-in JSONL</summary>
+
+Set **`ANVAYA_OBSERVABILITY=1`** to append structured JSON lines to **`data/observability/traces.jsonl`** (search spans, LLM spans — import into LangSmith, Arize Phoenix, or your own pipeline). No cloud telemetry is sent by default.
+
+</details>
+
+---
+
+## Local-first privacy guardrails
+
+- **Embeddings** run on-device (ONNX MiniLM); note text for search is never sent to a cloud embedding API unless you explicitly switch `embeddings.provider` in config.
+- **Hybrid retrieval** scores happen locally; only chat *synthesis* calls your configured LLM (Ollama, OpenAI, Bedrock, etc.).
+- **Sanitization before the LLM**: chat prompts use truncated note excerpts and graph edge explanations — not your full database. Optional bridge bots should use HTTPS tunnels and **never** disable the user-ID whitelist on production accounts.
+- **No product telemetry** in the server; observability is **opt-in** and writes only to paths you control.
 
 ---
 
@@ -296,22 +335,13 @@ See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
 
 ## Comparison
 
-| Feature | Anvaya | Obsidian + AI | Mem | Notion AI | Reflect |
-|---------|--------|--------------|-----|-----------|---------|
-| Hybrid BM25 + dense + rerank | ✅ FTS5 + sqlite-vec + FlashRank | plugins vary | ❌ | ❌ | ❌ |
-| Graph-aware RAG | ✅ 2-hop traversal | ❌ flat search | ❌ | ❌ | ❌ |
-| CRAG / retrieval confidence | ✅ chat + API fields | ❌ | ❌ | ❌ | ❌ |
-| MCP (agents & IDEs) | ✅ `anvaya-mcp` | ❌ | ❌ | ❌ | ❌ |
-| Messaging bridge (self-host) | ✅ Telegram / Discord | ❌ | ❌ | ❌ | ❌ |
-| Entity extraction | ✅ auto, 5 types | ❌ manual tags | partial | ❌ | ❌ |
-| Community detection | ✅ label propagation | ❌ | ❌ | ❌ | ❌ |
-| Spreading activation | ✅ cognitive model | ❌ | ❌ | ❌ | ❌ |
-| Compounding intelligence | ✅ auto-saved insights | ❌ | ❌ | ❌ | ❌ |
-| Self-hostable | ✅ Docker / bare metal | ✅ desktop app | ❌ SaaS | ❌ SaaS | ❌ SaaS |
-| Local LLM support | ✅ Ollama default | plugin | ❌ | ❌ | ❌ |
-| Open source | ✅ Apache 2.0 | ❌ proprietary | ❌ | ❌ | ❌ |
-| Runs without internet | ✅ fully offline | ✅ (no AI) | ❌ | ❌ | ❌ |
-| Install size | < 100 MB | ~ 400 MB | N/A | N/A | N/A |
+| | Anvaya | Typical SaaS AI notes |
+|---|--------|------------------------|
+| **Your data** | Self-host, single SQLite file | Cloud account |
+| **Retrieval** | Hybrid BM25 + dense + rerank + graph | Varies |
+| **Agents** | MCP + optional bridge | Limited / closed |
+
+[Full comparison table (Obsidian, Mem, Notion AI, Reflect)](docs/COMPARISON.md)
 
 ---
 
