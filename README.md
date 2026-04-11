@@ -11,6 +11,13 @@
 [![CI](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml)
 [![Docker Publish](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/publish.yml/badge.svg)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/publish.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ashish-mishra-ai/anvaya-ai/badge)](https://scorecard.dev/viewer/?uri=github.com/ashish-mishra-ai/anvaya-ai)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=ashish-mishra-ai_anvaya-ai&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ashish-mishra-ai_anvaya-ai)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=ashish-mishra-ai_anvaya-ai&metric=coverage)](https://sonarcloud.io/summary/new_code?id=ashish-mishra-ai_anvaya-ai)
+[![Codecov](https://codecov.io/gh/ashish-mishra-ai/anvaya-ai/graph/badge.svg)](https://codecov.io/gh/ashish-mishra-ai/anvaya-ai)
+
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=ashish-mishra-ai_anvaya-ai&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=ashish-mishra-ai_anvaya-ai)
+[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=ashish-mishra-ai_anvaya-ai&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=ashish-mishra-ai_anvaya-ai)
+[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=ashish-mishra-ai_anvaya-ai&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=ashish-mishra-ai_anvaya-ai)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12+-3776AB.svg?logo=python&logoColor=white)](https://python.org)
 [![GHCR](https://img.shields.io/badge/container-ghcr.io-blue?logo=docker&logoColor=white)](https://github.com/ashish-mishra-ai/anvaya-ai/pkgs/container/anvaya-ai)
@@ -21,6 +28,8 @@
 [![Semgrep](https://img.shields.io/badge/Semgrep-SAST-purple)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml)
 [![SBOM](https://img.shields.io/badge/SBOM-CycloneDX-blue)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml)
 [![Signed](https://img.shields.io/badge/images-cosign%20signed-4A154B?logo=sigstore&logoColor=white)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/release.yml)
+[![Harden Runner](https://img.shields.io/badge/Harden--Runner-StepSecurity-blue?logo=shield&logoColor=white)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml)
+[![SLSA 3](https://img.shields.io/badge/SLSA-Build_L3-green?logo=slsa&logoColor=white)](https://github.com/ashish-mishra-ai/anvaya-ai/attestations)
 
 <br/>
 
@@ -206,11 +215,13 @@ Anvaya defaults to **Ollama** — free, local, fully private. Switch providers v
 
 ## CI/CD & Security
 
-Every commit runs through a **13-job security pipeline**:
+Every commit runs through a **15-job security pipeline**:
 
 | Category | Tools | Status |
 |----------|-------|--------|
+| **Code Quality** | SonarCloud (bugs, smells, duplication) | [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=ashish-mishra-ai_anvaya-ai&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ashish-mishra-ai_anvaya-ai) |
 | **Static Analysis** | Ruff (lint + format), mypy (types) | [![CI](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml) |
+| **Coverage** | pytest-cov → Codecov + SonarCloud | [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=ashish-mishra-ai_anvaya-ai&metric=coverage)](https://sonarcloud.io/summary/new_code?id=ashish-mishra-ai_anvaya-ai) |
 | **SAST** | Bandit, Semgrep, CodeQL | ✅ |
 | **Secret Scanning** | gitleaks (pre-commit + CI) | ✅ |
 | **SCA** | pip-audit, npm audit | ✅ |
@@ -218,6 +229,8 @@ Every commit runs through a **13-job security pipeline**:
 | **License Compliance** | pip-licenses (Apache/MIT/BSD) | ✅ |
 | **SBOM** | CycloneDX (JSON) | ✅ |
 | **Supply Chain** | OpenSSF Scorecard, Dependabot (4 ecosystems) | [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ashish-mishra-ai/anvaya-ai/badge)](https://scorecard.dev/viewer/?uri=github.com/ashish-mishra-ai/anvaya-ai) |
+| **Build Provenance** | GitHub artifact attestation (SLSA) | ✅ |
+| **CI Hardening** | StepSecurity harden-runner (egress audit) | ✅ |
 | **Image Signing** | cosign / Sigstore | ✅ |
 | **Container Registry** | GHCR (auto-publish on main) | [![Docker Publish](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/publish.yml/badge.svg)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/publish.yml) |
 
