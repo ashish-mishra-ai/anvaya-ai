@@ -45,7 +45,7 @@ gh attestation verify oci://ghcr.io/ashish-mishra-ai/anvaya-ai:v0.3.1 \
 
 ## Release Pipeline (9 stages, triggered by version tags)
 
-Releases are triggered by pushing a `v*` tag (e.g., `git tag v0.2.0 && git push origin v0.2.0`).
+Releases are triggered by pushing a `v*` tag (e.g., `git tag v0.3.1 && git push origin v0.3.1`).
 
 ```
 Stage 1: Unit + Integration Tests (130+ tests; run `pytest` for current count)

@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Send, FileText, Sparkles, Mic } from 'lucide-react';
+import { Send, FileText, Sparkles, Mic, Paperclip } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ChatMessage } from '../types';
@@ -8,6 +8,15 @@ import * as api from '../api/client';
 
 interface ChatPanelProps {
   showSources?: boolean;
+}
+
+function supportsLiveMic(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    !!navigator.mediaDevices?.getUserMedia &&
+    typeof MediaRecorder !== 'undefined'
+  );
 }
 
 export default function ChatPanel({ showSources = true }: ChatPanelProps) {
@@ -18,11 +27,24 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
   const [transcribing, setTranscribing] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const streamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const mimeTypeRef = useRef<string>('audio/webm');
   const navigate = useNavigate();
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      mediaRecorderRef.current = null;
+    };
+  }, []);
 
   const send = async () => {
     if (!input.trim() || loading) return;
@@ -45,10 +67,7 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
     }
   };
 
-  const onAudioPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const uploadAudioFile = useCallback(async (file: File) => {
     setTranscribing(true);
     try {
       const r = await api.transcribeMeetingAudio(file);
@@ -56,7 +75,7 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
         ...prev,
         {
           role: 'assistant',
-          content: `Recorded and transcribed as **${r.title}**. Preview: ${r.text_preview.slice(0, 400)}${r.text_preview.length > 400 ? '…' : ''}`,
+          content: `Transcribed as **${r.title}**. Preview: ${r.text_preview.slice(0, 400)}${r.text_preview.length > 400 ? '…' : ''}`,
         },
       ]);
       navigate(`/notes/${r.note_id}`);
@@ -65,11 +84,71 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
         ...prev,
         {
           role: 'assistant',
-          content: `Transcription failed (install server extras: \`pip install anvaya[meeting]\`). ${String(err)}`,
+          content: `Transcription failed (Docker images include faster-whisper; from source use \`pip install 'anvaya[meeting]'\`). ${String(err)}`,
         },
       ]);
     } finally {
       setTranscribing(false);
+    }
+  }, [navigate]);
+
+  const onAudioPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await uploadAudioFile(file);
+  };
+
+  const startLiveRecording = async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    streamRef.current = stream;
+    const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : '';
+    const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    mimeTypeRef.current = rec.mimeType || 'audio/webm';
+    chunksRef.current = [];
+    rec.ondataavailable = (ev) => {
+      if (ev.data.size) chunksRef.current.push(ev.data);
+    };
+    rec.onstop = () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      mediaRecorderRef.current = null;
+      setRecording(false);
+      const type = mimeTypeRef.current || 'audio/webm';
+      const blob = new Blob(chunksRef.current, { type });
+      chunksRef.current = [];
+      if (blob.size === 0) return;
+      const ext = type.includes('webm') ? 'webm' : 'm4a';
+      const file = new File([blob], `mic-${Date.now()}.${ext}`, { type: blob.type });
+      void uploadAudioFile(file);
+    };
+    rec.start(250);
+    mediaRecorderRef.current = rec;
+    setRecording(true);
+  };
+
+  const handleMicClick = () => {
+    if (transcribing || loading) return;
+    if (recording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      return;
+    }
+    if (supportsLiveMic()) {
+      void startLiveRecording().catch((err) => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            content: `Could not use the microphone: ${String(err)}. You can still attach a file with the paperclip.`,
+          },
+        ]);
+      });
+    } else {
+      audioInputRef.current?.click();
     }
   };
 
@@ -191,12 +270,25 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
         <div className="flex items-end gap-3 bg-[#1a1d27] border border-[#2e3144] rounded-xl px-4 py-3 focus-within:border-[#6366f1]/40 transition-colors">
           <button
             type="button"
-            title="Upload voice note (local STT)"
+            title="Record from microphone (click again to stop) — uses local STT on the server"
             disabled={transcribing || loading}
+            onClick={handleMicClick}
+            className={`shrink-0 w-8 h-8 rounded-lg border flex items-center justify-center transition-colors disabled:opacity-30 ${
+              recording
+                ? 'border-red-500/80 text-red-400 animate-pulse bg-red-500/10'
+                : 'border-[#2e3144] text-[#8b8fa3] hover:text-[#e4e5ea] hover:border-[#6366f1]/40'
+            }`}
+          >
+            <Mic size={16} />
+          </button>
+          <button
+            type="button"
+            title="Upload an audio file"
+            disabled={transcribing || loading || recording}
             onClick={() => audioInputRef.current?.click()}
             className="shrink-0 w-8 h-8 rounded-lg border border-[#2e3144] flex items-center justify-center text-[#8b8fa3] hover:text-[#e4e5ea] hover:border-[#6366f1]/40 disabled:opacity-30"
           >
-            <Mic size={16} />
+            <Paperclip size={16} />
           </button>
           <textarea
             ref={inputRef}

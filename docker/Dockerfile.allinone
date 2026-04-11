@@ -11,12 +11,12 @@ RUN npm ci --ignore-scripts
 COPY web/ ./
 RUN npm run build
 
-# Stage 2: Build Python deps
+# Stage 2: Build Python deps (faster-whisper bundled — local STT without extra pip)
 FROM python:3.12-slim AS py-builder
 WORKDIR /build
-COPY pyproject.toml ./
+COPY pyproject.toml README.md ./
 COPY src/ ./src/
-RUN pip install --no-cache-dir --prefix=/install .
+RUN pip install --no-cache-dir --prefix=/install '.[meeting]'
 
 # Stage 3: Download ONNX embedding model
 FROM python:3.12-slim AS model-fetcher
@@ -39,6 +39,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Install Python, curl, and system deps
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3.12 python3.12-venv python3-pip \
+    ffmpeg \
     curl ca-certificates supervisor \
     && rm -rf /var/lib/apt/lists/*
 
@@ -117,7 +118,7 @@ startsecs=5
 startretries=3
 stdout_logfile=/var/log/anvaya.log
 stderr_logfile=/var/log/anvaya-error.log
-environment=ANVAYA_CONFIG="/app/config.yaml",HOME="/app"
+environment=ANVAYA_CONFIG="/app/config.yaml",HOME="/app",HF_HOME="/app/data/cache/huggingface",XDG_CACHE_HOME="/app/data/cache"
 
 [program:ollama-pull]
 command=bash -c "sleep 10 && ollama pull llama3.2:1b && echo 'Model ready'"
@@ -139,7 +140,9 @@ VOLUME ["/app/data"]
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     ANVAYA_CONFIG=/app/config.yaml \
-    OLLAMA_HOST=0.0.0.0:11434
+    OLLAMA_HOST=0.0.0.0:11434 \
+    HF_HOME=/app/data/cache/huggingface \
+    XDG_CACHE_HOME=/app/data/cache
 
 # Anvaya UI + Ollama API
 EXPOSE 8080 11434

@@ -122,7 +122,7 @@ export async function getNotesByDate(date: string): Promise<Note[]> {
   return request<Note[]>(`/api/v1/notes?date=${encodeURIComponent(date)}`);
 }
 
-/** Local STT — requires faster-whisper on the server (`pip install 'anvaya[meeting]'`). */
+/** Local STT — official Docker images include faster-whisper; from source use `pip install 'anvaya[meeting]'`. */
 export async function transcribeMeetingAudio(file: File): Promise<{
   note_id: string;
   title: string;
