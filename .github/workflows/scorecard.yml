@@ -22,13 +22,13 @@ jobs:
           persist-credentials: false
 
       - name: Run Scorecard
-        uses: ossf/scorecard-action@05b42c624433fc40578a4040d5cf5e36ddca1073 # v2.4.1
+        uses: ossf/scorecard-action@v2 # v2.4.1
         with:
           results_file: results.sarif
           results_format: sarif
           publish_results: true
 
       - name: Upload to GitHub Security
-        uses: github/codeql-action/upload-sarif@d13e7dc7e72c37e93fcba47e96f74efd8a1063d0 # v3
+        uses: github/codeql-action/upload-sarif@v3 # v3
         with:
           sarif_file: results.sarif
