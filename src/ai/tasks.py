@@ -58,6 +58,13 @@ async def _store_embedding(note_id: str) -> bool:
             (emb_id, note_id, vector_blob, cfg.embeddings.model, now),
         )
         await db.commit()
+        try:
+            from src.ai.sqlite_vec_store import sync_note_to_vec_index
+            from src.utils.vectors import blob_to_vector
+
+            await sync_note_to_vec_index(note_id, blob_to_vector(vector_blob))
+        except Exception as e:
+            logger.debug("sqlite-vec sync skipped: %s", e)
         logger.debug("Stored embedding for note %s", note_id)
         return True
 

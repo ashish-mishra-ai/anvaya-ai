@@ -372,6 +372,13 @@ async def init_db(db: aiosqlite.Connection) -> None:
     # Add new columns to existing tables if they don't exist
     await _migrate_add_columns(db)
 
+    try:
+        from src.ai.sqlite_vec_store import ensure_vec_schema
+
+        await ensure_vec_schema(db)
+    except Exception as e:
+        logger.debug("sqlite-vec schema skipped: %s", e)
+
     logger.info("Database initialized")
 
 

@@ -1,4 +1,4 @@
-"""Search API endpoints — keyword, semantic, and hybrid search."""
+"""Search API — hybrid FTS5 + sqlite-vec / dense + RRF + FlashRank re-ranking."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from fastapi import APIRouter, Depends, Query
 from src.auth import get_current_user
 from src.database import get_db
 from src.models import NoteResponse, SearchMode, SearchResponse, SearchResult, TagResponse
-from src.utils.vectors import batch_cosine_similarity, blob_to_vector, reciprocal_rank_fusion
 
 logger = logging.getLogger("anvaya.search")
 
@@ -50,75 +49,19 @@ async def _note_to_response(row: dict) -> NoteResponse:
     )
 
 
+# Backwards compatibility — graph RAG / chat import these names
 async def keyword_search(query: str, limit: int = 20) -> list[tuple[str, float, list[str]]]:
-    """Run FTS5 keyword search. Returns list of (note_id, bm25_score, highlight_snippets)."""
-    import re
+    """FTS5 keyword search (BM25). Used by chat and legacy callers."""
+    from src.ai.hybrid_search import lexical_search_notes
 
-    # Sanitize for FTS5 — strip special chars that cause syntax errors
-    sanitized = re.sub(r"[^\w\s]", " ", query).strip()
-    words = [w for w in sanitized.split() if len(w) > 1]
-    if not words:
-        return []
-    fts_query = " OR ".join(words[:10])
-
-    db = await get_db()
-    rows = await db.execute_fetchall(
-        """SELECT n.id, bm25(notes_fts) as score,
-                  snippet(notes_fts, 0, '<mark>', '</mark>', '...', 32) as title_snip,
-                  snippet(notes_fts, 1, '<mark>', '</mark>', '...', 64) as content_snip
-           FROM notes_fts
-           JOIN notes n ON notes_fts.rowid = n.rowid
-           WHERE notes_fts MATCH ? AND n.deleted_at IS NULL
-           ORDER BY bm25(notes_fts)
-           LIMIT ?""",
-        (fts_query, limit),
-    )
-    results = []
-    for r in rows:
-        highlights = []
-        if r["title_snip"]:
-            highlights.append(r["title_snip"])
-        if r["content_snip"]:
-            highlights.append(r["content_snip"])
-        # BM25 returns negative values (lower = better), normalize to positive
-        results.append((r["id"], -float(r["score"]), highlights))
-    return results
+    return await lexical_search_notes(query, limit=limit)
 
 
 async def semantic_search(query: str, limit: int = 20) -> list[tuple[str, float]]:
-    """Run semantic search using embeddings. Returns list of (note_id, similarity_score)."""
-    try:
-        from src.ai.embeddings import generate_embeddings
+    """Dense vector search. Used by chat and legacy callers."""
+    from src.ai.hybrid_search import dense_search_notes
 
-        query_embeddings = await generate_embeddings([query])
-        query_vec = query_embeddings[0]
-    except Exception as e:
-        logger.warning("Semantic search failed — embedding error: %s", e)
-        return []
-
-    db = await get_db()
-    rows = await db.execute_fetchall(
-        """SELECT e.note_id, e.vector
-           FROM embeddings e
-           JOIN notes n ON e.note_id = n.id
-           WHERE n.deleted_at IS NULL"""
-    )
-
-    if not rows:
-        return []
-
-    note_ids = [r["note_id"] for r in rows]
-    vectors = [blob_to_vector(r["vector"]) for r in rows]
-    similarities = batch_cosine_similarity(query_vec, vectors)
-
-    # Deduplicate by note_id (keep highest score per note)
-    best: dict[str, float] = {}
-    for nid, sim in zip(note_ids, similarities, strict=False):
-        if nid not in best or sim > best[nid]:
-            best[nid] = sim
-
-    ranked = sorted(best.items(), key=lambda x: x[1], reverse=True)
-    return ranked[:limit]
+    return await dense_search_notes(query, limit=limit)
 
 
 @router.get("/search", response_model=SearchResponse)
@@ -130,64 +73,78 @@ async def search(
     date_to: str | None = Query(None, description="Filter: notes created on or before (YYYY-MM-DD)"),
     _user: str | None = Depends(get_current_user),
 ) -> SearchResponse:
-    """Search notes using keyword, semantic, or hybrid mode with optional date filter."""
+    """Search notes — hybrid mode uses BM25 + dense + RRF + optional FlashRank re-ranking."""
 
-    # Auto-detect temporal expressions if no explicit date params
     if not date_from and not date_to:
         try:
             from src.ai.temporal import parse_temporal_expression, strip_temporal_from_query
 
             date_from, date_to = parse_temporal_expression(q)
             if date_from or date_to:
-                q = strip_temporal_from_query(q) or q  # Keep original if stripping empties it
+                q = strip_temporal_from_query(q) or q
         except Exception:
             pass
-    results: list[SearchResult] = []
+
+    from src.ai.hybrid_search import dense_search_notes, hybrid_search_pipeline, lexical_search_notes
+
     highlights_map: dict[str, list[str]] = {}
+    ordered: list[dict] = []
 
     if mode == SearchMode.keyword:
-        kw_results = await keyword_search(q, limit)
-        note_ids = [nid for nid, _, _ in kw_results]
-        scores = {nid: score for nid, score, _ in kw_results}
+        kw_results = await lexical_search_notes(q, limit=limit * 2)
         highlights_map = {nid: hl for nid, _, hl in kw_results}
+        ordered = [
+            {
+                "note_id": nid,
+                "score": float(score),
+                "rrf_score": float(score),
+                "rerank_score": None,
+            }
+            for nid, score, _ in kw_results[:limit]
+        ]
 
     elif mode == SearchMode.semantic:
-        sem_results = await semantic_search(q, limit)
-        note_ids = [nid for nid, _ in sem_results]
-        scores = {nid: score for nid, score in sem_results}
+        sem = await dense_search_notes(q, limit=limit)
+        ordered = [
+            {
+                "note_id": nid,
+                "score": float(score),
+                "rrf_score": float(score),
+                "rerank_score": None,
+            }
+            for nid, score in sem
+        ]
 
-    else:  # hybrid
-        kw_results = await keyword_search(q, limit * 2)
-        sem_results = await semantic_search(q, limit * 2)
+    else:
+        ordered, highlights_map = await hybrid_search_pipeline(q, limit=limit, rerank=True)
 
-        highlights_map = {nid: hl for nid, _, hl in kw_results}
-
-        kw_ranked = [(nid, score) for nid, score, _ in kw_results]
-        fused = reciprocal_rank_fusion(kw_ranked, sem_results)
-        fused = fused[:limit]
-        note_ids = [nid for nid, _ in fused]
-        scores = {nid: score for nid, score in fused}
-
-    # Fetch full note data (with optional date filter)
     db = await get_db()
-    for nid in note_ids:
+    results: list[SearchResult] = []
+    for row in ordered:
+        nid = row["note_id"]
         rows = await db.execute_fetchall("SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (nid,))
-        if rows:
-            # Apply date filter
-            if date_from or date_to:
-                created = rows[0]["created_at"][:10]
-                if date_from and created < date_from:
-                    continue
-                if date_to and created > date_to:
-                    continue
-            note_resp = await _note_to_response(rows[0])
-            results.append(
-                SearchResult(
-                    note=note_resp,
-                    score=scores.get(nid, 0.0),
-                    highlights=highlights_map.get(nid, []),
-                )
-            )
+        if not rows:
+            continue
+        if date_from or date_to:
+            created = rows[0]["created_at"][:10]
+            if date_from and created < date_from:
+                continue
+            if date_to and created > date_to:
+                continue
+        note_resp = await _note_to_response(rows[0])
+        rr = row.get("rerank_score")
+        rc = float(rr) if rr is not None else min(1.0, float(row.get("rrf_score") or 0.0) * 25.0)
+
+        results.append(
+            SearchResult(
+                note=note_resp,
+                score=float(row.get("score", 0.0)),
+                highlights=highlights_map.get(nid, []),
+                rrf_score=float(row["rrf_score"]) if row.get("rrf_score") is not None else None,
+                rerank_score=float(row["rerank_score"]) if row.get("rerank_score") is not None else None,
+                retrieval_confidence=rc,
+            ),
+        )
 
     return SearchResponse(
         results=results,

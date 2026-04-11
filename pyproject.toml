@@ -1,6 +1,6 @@
 [project]
 name = "anvaya"
-version = "0.2.0"
+version = "0.3.0"
 description = "Your AI-Powered Second Brain — open-source, self-hostable, lightweight"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -30,9 +30,21 @@ dependencies = [
     "python-multipart>=0.0.18,<1",
     "httpx>=0.28,<1",
     "tokenizers>=0.21,<1",
+    "sqlite-vec>=0.1.6,<1",
+    "flashrank>=0.2,<1",
+    "mcp>=1.0,<2",
+    "sse-starlette>=2.0,<4",
+    "pydantic-settings>=2.0,<3",
 ]
 
 [project.optional-dependencies]
+bridge = [
+    "python-telegram-bot>=21,<23",
+    "discord.py>=2.3,<3",
+]
+meeting = [
+    "faster-whisper>=1.0,<2",
+]
 dev = [
     "pytest>=8.0,<9",
     "pytest-asyncio>=0.24,<1",
@@ -46,6 +58,7 @@ dev = [
 
 [project.scripts]
 anvaya = "src.main:cli"
+anvaya-mcp = "src.mcp_server.__main__:main"
 
 [build-system]
 requires = ["setuptools>=75", "wheel"]

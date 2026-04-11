@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
 
 app = FastAPI(
     title="Anvaya",
-    version="0.2.0",
+    version="0.3.0",
     description="Your AI-Powered Second Brain",
     lifespan=lifespan,
 )
@@ -77,6 +77,7 @@ from src.api.briefs import router as briefs_router
 from src.api.entities import router as entities_router
 from src.api.graph import router as graph_router
 from src.api.insights import router as insights_router
+from src.api.meeting import router as meeting_router
 from src.api.notes import router as notes_router
 from src.api.objects import router as objects_router
 from src.api.people import router as people_router
@@ -102,6 +103,7 @@ app.include_router(style_router, prefix="/api/v1")
 app.include_router(briefs_router)
 app.include_router(entities_router)
 app.include_router(insights_router)
+app.include_router(meeting_router)
 
 # Auth router (login endpoint)
 from fastapi import HTTPException
@@ -137,7 +139,7 @@ async def health() -> HealthResponse:
         db_status = "error"
     return HealthResponse(
         status="ok",
-        version="0.2.0",
+        version="0.3.0",
         database=db_status,
         embeddings=embed_status,
     )

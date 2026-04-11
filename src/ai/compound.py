@@ -184,6 +184,13 @@ async def compound_answer(
                 (emb_id, note_id, vector_blob, now),
             )
             await db.commit()
+            try:
+                from src.ai.sqlite_vec_store import sync_note_to_vec_index
+                from src.utils.vectors import blob_to_vector
+
+                await sync_note_to_vec_index(note_id, blob_to_vector(vector_blob))
+            except Exception as e:
+                logger.debug("sqlite-vec sync skipped for compound note: %s", e)
     except Exception as e:
         logger.warning("Failed to embed compounded insight: %s", e)
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 
 from src.config import get_config
 from src.database import get_db
@@ -55,48 +54,53 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
         if rows:
             seed_note_ids.append(rows[0]["id"])
 
-    # Hybrid search for relevant notes
+    retrieval_confidence = 0.0
+    crag_expanded = False
+    low_confidence = False
+    max_hops = 2
+    max_total = 8
+
+    # Hybrid search (FTS5 + dense + RRF + FlashRank) for seed notes
     try:
-        from src.api.search import keyword_search, semantic_search
-        from src.utils.vectors import reciprocal_rank_fusion
+        from src.ai.crag import max_retrieval_confidence, should_expand_graph
+        from src.ai.hybrid_search import hybrid_search_pipeline
 
-        # Sanitize query for FTS5 — strip special chars, keep words
-        sanitized = re.sub(r"[^\w\s]", " ", search_query).strip()
-        words = [w for w in sanitized.split() if len(w) > 2]
-        fts_query = " OR ".join(words[:8]) if words else sanitized
+        ordered_rows, _ = await hybrid_search_pipeline(search_query, limit=12, rerank=True)
+        retrieval_confidence = max_retrieval_confidence(ordered_rows)
+        if should_expand_graph(retrieval_confidence):
+            max_hops = 3
+            max_total = 12
+            crag_expanded = True
+            logger.info("CRAG: expanding graph (retrieval confidence %.3f)", retrieval_confidence)
 
-        kw_results = await keyword_search(fts_query, limit=10)
-        sem_results = await semantic_search(search_query, limit=10)
+        if retrieval_confidence < 0.25:
+            low_confidence = True
 
-        kw_ranked = [(nid, score) for nid, score, _ in kw_results]
-        fused = reciprocal_rank_fusion(kw_ranked, sem_results)
-
-        # Top 5 search hits as seeds
         existing_ids = set(seed_note_ids)
-        for nid, _score in fused[:5]:
+        for row in ordered_rows[:8]:
+            nid = row["note_id"]
             if nid not in existing_ids:
                 seed_note_ids.append(nid)
                 existing_ids.add(nid)
 
-        # Apply temporal filter — remove notes outside date range
         if date_from or date_to:
             filtered = []
             for nid in seed_note_ids:
                 rows = await db.execute_fetchall("SELECT created_at FROM notes WHERE id = ?", (nid,))
                 if rows:
-                    created = rows[0]["created_at"][:10]  # YYYY-MM-DD
+                    created = rows[0]["created_at"][:10]
                     if date_from and created < date_from:
                         continue
                     if date_to and created > date_to:
                         continue
                 filtered.append(nid)
-            if filtered:  # Only apply filter if we still have results
+            if filtered:
                 seed_note_ids = filtered
 
     except Exception as e:
         logger.warning("Search failed during chat: %s", e)
 
-    # Phase 2: Graph expansion — follow connections 2 hops deep
+    # Phase 2: Graph expansion — follow connections (depth may increase under CRAG)
     graph_contexts = []
     max_hops_used = 0
 
@@ -105,9 +109,9 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
 
         graph_contexts = await graph_expand(
             seed_note_ids=seed_note_ids,
-            max_hops=2,
+            max_hops=max_hops,
             min_strength=0.25,
-            max_total=8,  # Up to 8 notes total (search + graph)
+            max_total=max_total,
         )
 
         max_hops_used = max((ctx.hop for ctx in graph_contexts), default=0)
@@ -146,7 +150,14 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
             temporal_hint += f" (to {date_to})"
         temporal_hint += ". Focus on information from that period.\n"
 
-    system_prompt = f"""You are Anvaya, an AI second brain assistant that helps users understand their notes and discover hidden connections.{temporal_hint}
+    conf_hint = ""
+    if low_confidence:
+        conf_hint = (
+            "\nThe retrieved note matches are uncertain — say so briefly if you cannot ground "
+            "the answer in the provided context.\n"
+        )
+
+    system_prompt = f"""You are Anvaya, an AI second brain assistant that helps users understand their notes and discover hidden connections.{temporal_hint}{conf_hint}
 
 You have access to the user's notes along with their knowledge graph connections. Notes may be:
 - Direct matches (found by search)
@@ -241,4 +252,7 @@ When answering:
         "sources": sources,
         "graph_hops": max_hops_used,
         "compounded": compounded,
+        "retrieval_confidence": retrieval_confidence,
+        "low_confidence": low_confidence,
+        "crag_expanded": crag_expanded,
     }
