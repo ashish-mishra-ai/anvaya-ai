@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-04-11
+
+### Security
+- Bump **litellm** to `>=1.83.0` (CVE-2026-35029, CVE-2026-35030) and pin **cryptography** `>=46.0.7` (CVE-2026-39892)
+- **Vite** `^8.0.8` in the web app (addresses dev-server path issues in 8.0.0–8.0.4)
+- CI: upgrade **pip** to `>=25.3` before audits; **npm audit** no longer ignores failures on high severity
+
+### CI / supply chain
+- Pin **CodeQL**, **Codecov**, **Trivy**, **Scorecard**, and **dependency-review** actions to full commit SHAs
+- Add **Dependency Review** workflow on pull requests to `main`
+
+### Tests
+- Add unit tests for observability JSONL, retrieval helpers (vectors, CRAG, FTS query builder), and MCP tool callables
+
 ## [0.3.0] - 2026-04-11
 
 ### Added
