@@ -120,7 +120,7 @@ jobs:
 
       # Trivy scan
       - name: Trivy scan
-        uses: aquasecurity/trivy-action@v0.29.0 # v0.29.0
+        uses: aquasecurity/trivy-action@v0.35.0 # v0.29.0
         with:
           image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/anvaya${{ matrix.suffix }}@${{ steps.build.outputs.digest }}
           format: "json"

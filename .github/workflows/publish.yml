@@ -70,7 +70,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trivy quick scan
-        uses: aquasecurity/trivy-action@v0.29.0 # v0.29.0
+        uses: aquasecurity/trivy-action@v0.35.0 # v0.29.0
         with:
           image-ref: ghcr.io/${{ github.repository }}:main
           format: "table"
