@@ -19,10 +19,11 @@ def max_retrieval_confidence(
     best = 0.0
     for r in ordered_rows:
         rr = r.get("rerank_score")
-        if rr is not None:
-            best = max(best, float(rr))
-        else:
-            best = max(best, min(1.0, float(r.get("rrf_score") or 0.0) * 25.0))
+        best = (
+            max(best, float(rr))
+            if rr is not None
+            else max(best, min(1.0, float(r.get("rrf_score") or 0.0) * 25.0))
+        )
     return min(1.0, best)
 
 

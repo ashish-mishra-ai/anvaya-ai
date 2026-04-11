@@ -46,9 +46,11 @@ async def get_note_by_id(note_id: str) -> str:
     from src.database import get_db
 
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT id, type, title, content, created_at, updated_at FROM notes WHERE id = ? AND deleted_at IS NULL",
-        (note_id,),
+    rows = list(
+        await db.execute_fetchall(
+            "SELECT id, type, title, content, created_at, updated_at FROM notes WHERE id = ? AND deleted_at IS NULL",
+            (note_id,),
+        )
     )
     if not rows:
         return json.dumps({"error": "not_found"})
