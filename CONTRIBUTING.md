@@ -13,8 +13,8 @@ Thank you for your interest in contributing! This guide will help you get starte
 
 ```bash
 # Clone the repo
-git clone https://github.com/anvaya-ai/anvaya.git
-cd anvaya
+git clone https://github.com/ashish-mishra-ai/anvaya-ai.git
+cd anvaya-ai
 
 # Create virtual environment
 python -m venv .venv
@@ -50,7 +50,7 @@ We use automated tools to maintain code quality:
 | **Ruff** | Linting + formatting | `make lint` / `make format` |
 | **mypy** | Type checking | `make type-check` |
 | **Bandit** | Security scanning | `make security` |
-| **pytest** | Testing (80% coverage minimum) | `make test` |
+| **pytest** | Testing + coverage report | `make test` |
 
 All checks run automatically via pre-commit hooks and CI.
 
@@ -106,8 +106,8 @@ web/src/
 
 ## Reporting Issues
 
-- 🐛 [Bug Report](https://github.com/anvaya-ai/anvaya/issues/new?template=bug_report.yml)
-- 💡 [Feature Request](https://github.com/anvaya-ai/anvaya/issues/new?template=feature_request.yml)
+- 🐛 [Bug Report](https://github.com/ashish-mishra-ai/anvaya-ai/issues/new?template=bug_report.yml)
+- 💡 [Feature Request](https://github.com/ashish-mishra-ai/anvaya-ai/issues/new?template=feature_request.yml)
 
 ## Code of Conduct
 

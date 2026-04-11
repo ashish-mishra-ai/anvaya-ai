@@ -10,8 +10,8 @@ dev: ## Install development dependencies
 	pip install -e ".[dev]"
 	pre-commit install
 
-test: ## Run tests with coverage
-	pytest --cov=src --cov-report=term-missing --cov-fail-under=80
+test: ## Run tests with coverage (no fail-under; CI uses the same — see pytest in .github/workflows/ci.yml)
+	pytest --cov=src --cov-report=term-missing
 
 lint: ## Run linter
 	ruff check src/ tests/

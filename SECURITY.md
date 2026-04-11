@@ -2,9 +2,10 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.1.x   | ✅ Current release |
+| Version | Supported |
+| ------- | --------- |
+| **0.3.x** | ✅ Current release line |
+| 0.2.x, 0.1.x | ⚠️ Best-effort / upgrade recommended |
 
 ## Reporting a Vulnerability
 
@@ -42,10 +43,10 @@ The following are in scope:
 
 Anvaya employs:
 - **SAST**: CodeQL + Semgrep + Bandit on every PR
-- **SCA**: Snyk + pip-audit for dependency vulnerabilities
+- **SCA**: pip-audit (Python) + npm audit (frontend) in CI; Dependabot PRs for updates
 - **Container Scanning**: Trivy on Docker images
 - **Secret Scanning**: GitHub secret scanning + gitleaks in pre-commit
-- **Dependency Pinning**: All deps version-pinned with hash verification
+- **Dependencies**: Semver ranges in `pyproject.toml` / `package.json`; lockfiles where applicable; Dependabot + CI audits
 - **SBOM**: CycloneDX SBOM generated on every release
 - **OpenSSF Scorecard**: Automated security assessment
 

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Makefile** — `make test` no longer enforces an 80% coverage floor (misaligned with current ~55% and caused local/CI mismatch; CI never used `--cov-fail-under`).
+- **Docs** — `CONTRIBUTING.md` repo URLs; `SECURITY.md` supported versions and SCA wording; `docs/SECURITY_AND_SUPPLY_CHAIN.md` metrics and `v0.3.1` verify examples; `web/README.md` replaced Vite boilerplate with Anvaya-specific pointers.
+
 ## [0.3.1] - 2026-04-11
 
 ### Security

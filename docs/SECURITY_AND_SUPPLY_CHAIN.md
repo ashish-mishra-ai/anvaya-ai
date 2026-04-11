@@ -2,12 +2,12 @@
 
 > For vulnerability reporting, see [SECURITY.md](../SECURITY.md).
 
-## CI Pipeline (14 jobs, every commit)
+## CI Pipeline (16 jobs on typical PR/push; Docker/SBOM on `main` only)
 
 | Category | Tools |
 |----------|-------|
 | **Code Quality** | SonarCloud (bugs, code smells, duplication), Ruff (lint + format), mypy (type checking) |
-| **Test Coverage** | pytest-cov → Codecov + SonarCloud (49.5% coverage) |
+| **Test Coverage** | pytest-cov → Codecov + SonarCloud (~55% line coverage on `src/`; target is to raise over time) |
 | **SAST** | Bandit (Python), Semgrep (multi-language), CodeQL (GitHub) |
 | **Secret Scanning** | gitleaks (pre-commit + CI) |
 | **SCA** | pip-audit (Python), npm audit (JavaScript) |
@@ -31,12 +31,12 @@ Every layer of the build and release process is hardened against supply chain at
 **Verify a container image:**
 ```bash
 # Verify cosign signature
-cosign verify ghcr.io/ashish-mishra-ai/anvaya-ai:v0.2.0 \
+cosign verify ghcr.io/ashish-mishra-ai/anvaya-ai:v0.3.1 \
   --certificate-identity-regexp="github.com/ashish-mishra-ai/anvaya-ai" \
   --certificate-oidc-issuer="https://token.actions.githubusercontent.com"
 
 # Verify SLSA provenance
-gh attestation verify oci://ghcr.io/ashish-mishra-ai/anvaya-ai:v0.2.0 \
+gh attestation verify oci://ghcr.io/ashish-mishra-ai/anvaya-ai:v0.3.1 \
   --owner ashish-mishra-ai
 ```
 
@@ -48,7 +48,7 @@ gh attestation verify oci://ghcr.io/ashish-mishra-ai/anvaya-ai:v0.2.0 \
 Releases are triggered by pushing a `v*` tag (e.g., `git tag v0.2.0 && git push origin v0.2.0`).
 
 ```
-Stage 1: Unit + Integration Tests (115 tests)
+Stage 1: Unit + Integration Tests (130+ tests; run `pytest` for current count)
 Stage 2: Build Frontend | Build Python Package | Generate SBOM + Licenses
 Stage 3: Docker Build (slim + allinone, multi-arch linux/amd64 + linux/arm64)
 Stage 4: E2E Smoke Tests (against the actual published container)
@@ -71,7 +71,7 @@ The LLM is not required for these tests — they validate application correctnes
 
 | Layer | What | LLM Required? | When |
 |-------|------|---------------|------|
-| **Unit tests** | All 22 AI modules, RAG logic, entity extraction, temporal parsing, memory tiers, community detection | No (mocked) | Every commit |
+| **Unit tests** | AI pipeline modules under `src/ai/`, RAG, entities, temporal, memory, communities, MCP helpers, etc. | No (mocked) | Every commit |
 | **Integration tests** | Full API CRUD, search, graph, auth, database | No | Every commit |
 | **E2E smoke tests** | Real Docker container: boot, health, CRUD, search, frontend | No | Every release |
 | **AI integration tests** | Prompt quality, RAG relevance, entity extraction accuracy | Yes (Groq free tier) | Planned for release pipeline |
