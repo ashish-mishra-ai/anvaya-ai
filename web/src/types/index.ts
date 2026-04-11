@@ -1,3 +1,12 @@
+export interface Tag {
+  id: string;
+  name: string;
+  color: string | null;
+  is_auto?: boolean;
+  confidence?: number;
+  source?: string;
+}
+
 export interface Note {
   id: string;
   title: string;
@@ -5,7 +14,7 @@ export interface Note {
   content: string;
   folder_id?: string;
   is_favorite?: boolean;
-  tags: string[];
+  tags: Tag[];
   created_at: string;
   updated_at: string;
   deleted_at?: string;

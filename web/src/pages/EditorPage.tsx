@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Star, Trash2, Check, Loader2, Link2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useNote } from '../hooks/useNotes';
+import type { Tag } from '../types';
 import NoteEditor from '../components/NoteEditor';
 import TagBadge from '../components/TagBadge';
 import { typeConfig } from '../components/StatsCards';
@@ -23,7 +24,7 @@ export default function EditorPage() {
   const [content, setContent] = useState('');
   const [type, setType] = useState<Note['type']>('note');
   const [isFavorite, setIsFavorite] = useState(false);
-  const [tags, setTags] = useState<Array<{ id: string; name: string; color: string | null }>>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [connections, setConnections] = useState<Note[]>([]);
 
@@ -39,7 +40,7 @@ export default function EditorPage() {
       setContent(existingNote.content);
       setType(existingNote.type);
       setIsFavorite(existingNote.is_favorite ?? false);
-      setTags((existingNote.tags || []).map((t: string) => ({ id: crypto.randomUUID(), name: t, color: null })));
+      setTags(existingNote.tags || []);
       setNoteId(existingNote.id);
     } else if (isNew) {
       const preTitle = searchParams.get('title');
