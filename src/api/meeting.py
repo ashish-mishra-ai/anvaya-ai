@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import tempfile
@@ -51,10 +52,8 @@ async def transcribe_audio(
         segments, info = model.transcribe(path, beam_size=5)
         text = "".join(s.text for s in segments).strip()
     finally:
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(path)
-        except OSError:
-            pass
 
     if not text:
         raise HTTPException(status_code=422, detail="No speech detected")
