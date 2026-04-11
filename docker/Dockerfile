@@ -12,14 +12,14 @@ COPY web/ ./
 RUN npm run build
 
 # Stage 2: Build Python deps
-FROM python:3.12-slim AS builder
+FROM python:3.14-slim AS builder
 WORKDIR /build
 COPY pyproject.toml ./
 COPY src/ ./src/
 RUN pip install --no-cache-dir --prefix=/install .
 
 # Stage 3: Runtime
-FROM python:3.12-slim AS runtime
+FROM python:3.14-slim AS runtime
 
 RUN groupadd -r anvaya && useradd -r -g anvaya -d /app -s /bin/false anvaya
 
