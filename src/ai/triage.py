@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -103,7 +103,7 @@ async def triage_object(object_id: str) -> dict:
         return {"triage_status": "file", "action_items": [], "reasoning": f"LLM error: {e}"}
 
     # Store triage status on the object
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     await db.execute(
         "UPDATE objects SET triage_status = ?, updated_at = ? WHERE id = ?",
         (triage_status, now, object_id),
@@ -126,7 +126,9 @@ async def triage_object(object_id: str) -> dict:
     await db.commit()
     logger.info(
         "Triaged object %s as %s (%d action items)",
-        object_id, triage_status, len(created_action_items),
+        object_id,
+        triage_status,
+        len(created_action_items),
     )
 
     return {

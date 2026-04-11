@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import pytest
-from unittest.mock import MagicMock
+import contextlib
 
-from src.ai.compound import should_compound, MIN_ANSWER_LENGTH, MIN_SOURCES
+import pytest
+
+from src.ai.compound import MIN_ANSWER_LENGTH, should_compound
 
 
 class FakeSource:
@@ -52,7 +53,7 @@ class TestShouldCompound:
         """Various synthesis question patterns should pass."""
         answer = "x" * (MIN_ANSWER_LENGTH + 50)
         sources = [FakeSource(f"n{i}", f"Note {i}") for i in range(2)]
-        
+
         synthesis_questions = [
             "how does the IDP relate to team velocity?",
             "compare the two approaches",
@@ -74,6 +75,7 @@ class TestShouldCompound:
 async def test_compound_answer_creates_note(tmp_path, monkeypatch):
     """Integration test: compound_answer stores a note in the DB."""
     import aiosqlite
+
     from src import database as db_mod
 
     db_path = tmp_path / "test.db"
@@ -108,11 +110,8 @@ async def test_compound_answer_creates_note(tmp_path, monkeypatch):
 
     monkeypatch.setattr(db_mod, "get_db", mock_get_db)
     # Also mock in the compound module
-    import src.ai.compound as compound_mod
-    original_get_db = None
-    try:
-        from src.database import get_db as real_get_db
-    except Exception:
+
+    with contextlib.suppress(Exception):
         pass
 
     monkeypatch.setattr("src.database.get_db", mock_get_db)
@@ -166,7 +165,6 @@ async def test_compound_answer_creates_note(tmp_path, monkeypatch):
 async def test_compound_deduplication(tmp_path, monkeypatch):
     """Don't compound the same question twice."""
     import aiosqlite
-    from src import database as db_mod
 
     db_path = tmp_path / "test.db"
     conn = await aiosqlite.connect(str(db_path))

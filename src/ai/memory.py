@@ -17,9 +17,7 @@ boosting their relevance in subsequent searches.
 from __future__ import annotations
 
 import logging
-import math
-from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 from src.database import get_db
 
@@ -27,10 +25,10 @@ logger = logging.getLogger("anvaya.ai.memory")
 
 # Memory tier configuration
 TIER_CONFIG = {
-    "sensory": {"decay_rate": 0.05, "half_life_days": 14},    # Fast decay
-    "episodic": {"decay_rate": 0.02, "half_life_days": 60},   # Slow decay
-    "semantic": {"decay_rate": 0.0, "half_life_days": None},   # No decay
-    "procedural": {"decay_rate": 0.0, "half_life_days": None}, # No decay
+    "sensory": {"decay_rate": 0.05, "half_life_days": 14},  # Fast decay
+    "episodic": {"decay_rate": 0.02, "half_life_days": 60},  # Slow decay
+    "semantic": {"decay_rate": 0.0, "half_life_days": None},  # No decay
+    "procedural": {"decay_rate": 0.0, "half_life_days": None},  # No decay
 }
 
 # Note type → initial tier mapping
@@ -79,7 +77,7 @@ async def run_decay() -> dict:
     Returns summary of changes.
     """
     db = await get_db()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     changes = {"decayed": 0, "promoted": 0}
 
     # Get all notes with memory tiers
@@ -101,7 +99,7 @@ async def run_decay() -> dict:
             if updated_str:
                 updated = datetime.fromisoformat(updated_str.replace("Z", "+00:00"))
                 if updated.tzinfo is None:
-                    updated = updated.replace(tzinfo=timezone.utc)
+                    updated = updated.replace(tzinfo=UTC)
             else:
                 continue
         except (ValueError, AttributeError):
@@ -124,15 +122,11 @@ async def run_decay() -> dict:
         promoted = False
 
         if tier == "sensory" and (access_count >= 3 or row["is_favorite"]):
-            await db.execute(
-                "UPDATE notes SET memory_tier = 'episodic' WHERE id = ?", (row["id"],)
-            )
+            await db.execute("UPDATE notes SET memory_tier = 'episodic' WHERE id = ?", (row["id"],))
             promoted = True
 
         elif tier == "episodic" and (access_count >= 5 or row["is_favorite"]):
-            await db.execute(
-                "UPDATE notes SET memory_tier = 'semantic' WHERE id = ?", (row["id"],)
-            )
+            await db.execute("UPDATE notes SET memory_tier = 'semantic' WHERE id = ?", (row["id"],))
             promoted = True
 
         if promoted:
@@ -149,7 +143,7 @@ async def record_access(note_id: str) -> None:
     Also triggers spreading activation to connected notes.
     """
     db = await get_db()
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     # Boost the accessed note
     try:

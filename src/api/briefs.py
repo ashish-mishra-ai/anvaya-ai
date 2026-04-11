@@ -127,7 +127,7 @@ async def get_morning_brief(
 
     except Exception as e:
         logger.error("Morning brief error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Morning brief generation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Morning brief generation failed: {e}") from e
 
 
 @router.get("/morning-brief/history", response_model=list[MorningBriefResponse])
@@ -144,7 +144,7 @@ async def morning_brief_history(
 
     except Exception as e:
         logger.error("Morning brief history error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to fetch brief history: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch brief history: {e}") from e
 
 
 # =====================================================================
@@ -171,10 +171,10 @@ async def get_meeting_prep(
         return MeetingPrepResponse(**result)
 
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except Exception as e:
         logger.error("Meeting prep error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Meeting prep generation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Meeting prep generation failed: {e}") from e
 
 
 # =====================================================================
@@ -205,10 +205,10 @@ async def detect_contradictions(
         )
 
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except Exception as e:
         logger.error("Contradiction detection error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Contradiction detection failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Contradiction detection failed: {e}") from e
 
 
 @router.get("/contradictions", response_model=list[ContradictionListItem])
@@ -225,7 +225,7 @@ async def list_contradictions(
 
     except Exception as e:
         logger.error("List contradictions error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to list contradictions: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to list contradictions: {e}") from e
 
 
 # =====================================================================
@@ -255,4 +255,4 @@ async def get_blind_spots(
 
     except Exception as e:
         logger.error("Blind spots error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Blind spot detection failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Blind spot detection failed: {e}") from e

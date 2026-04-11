@@ -27,25 +27,35 @@ async def _note_to_response(row: dict) -> NoteResponse:
     )
     tags = [
         TagResponse(
-            id=t["id"], name=t["name"], color=t["color"],
-            is_auto=bool(t["is_auto"]), confidence=t["confidence"], source=t["source"],
+            id=t["id"],
+            name=t["name"],
+            color=t["color"],
+            is_auto=bool(t["is_auto"]),
+            confidence=t["confidence"],
+            source=t["source"],
         )
         for t in tag_rows
     ]
     return NoteResponse(
-        id=row["id"], type=row["type"], title=row["title"],
-        content=row["content"], folder_id=row["folder_id"],
+        id=row["id"],
+        type=row["type"],
+        title=row["title"],
+        content=row["content"],
+        folder_id=row["folder_id"],
         is_favorite=bool(row["is_favorite"]),
-        created_at=row["created_at"], updated_at=row["updated_at"],
-        deleted_at=row["deleted_at"], tags=tags,
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+        deleted_at=row["deleted_at"],
+        tags=tags,
     )
 
 
 async def keyword_search(query: str, limit: int = 20) -> list[tuple[str, float, list[str]]]:
     """Run FTS5 keyword search. Returns list of (note_id, bm25_score, highlight_snippets)."""
     import re
+
     # Sanitize for FTS5 — strip special chars that cause syntax errors
-    sanitized = re.sub(r'[^\w\s]', ' ', query).strip()
+    sanitized = re.sub(r"[^\w\s]", " ", query).strip()
     words = [w for w in sanitized.split() if len(w) > 1]
     if not words:
         return []
@@ -103,7 +113,7 @@ async def semantic_search(query: str, limit: int = 20) -> list[tuple[str, float]
 
     # Deduplicate by note_id (keep highest score per note)
     best: dict[str, float] = {}
-    for nid, sim in zip(note_ids, similarities):
+    for nid, sim in zip(note_ids, similarities, strict=False):
         if nid not in best or sim > best[nid]:
             best[nid] = sim
 
@@ -126,6 +136,7 @@ async def search(
     if not date_from and not date_to:
         try:
             from src.ai.temporal import parse_temporal_expression, strip_temporal_from_query
+
             date_from, date_to = parse_temporal_expression(q)
             if date_from or date_to:
                 q = strip_temporal_from_query(q) or q  # Keep original if stripping empties it
@@ -160,9 +171,7 @@ async def search(
     # Fetch full note data (with optional date filter)
     db = await get_db()
     for nid in note_ids:
-        rows = await db.execute_fetchall(
-            "SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (nid,)
-        )
+        rows = await db.execute_fetchall("SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (nid,))
         if rows:
             # Apply date filter
             if date_from or date_to:

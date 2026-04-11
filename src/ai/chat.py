@@ -35,6 +35,7 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
     search_query = message
     try:
         from src.ai.temporal import parse_temporal_expression, strip_temporal_from_query
+
         date_from, date_to = parse_temporal_expression(message)
         if date_from or date_to:
             search_query = strip_temporal_from_query(message)
@@ -60,7 +61,7 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
         from src.utils.vectors import reciprocal_rank_fusion
 
         # Sanitize query for FTS5 — strip special chars, keep words
-        sanitized = re.sub(r'[^\w\s]', ' ', search_query).strip()
+        sanitized = re.sub(r"[^\w\s]", " ", search_query).strip()
         words = [w for w in sanitized.split() if len(w) > 2]
         fts_query = " OR ".join(words[:8]) if words else sanitized
 
@@ -81,9 +82,7 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
         if date_from or date_to:
             filtered = []
             for nid in seed_note_ids:
-                rows = await db.execute_fetchall(
-                    "SELECT created_at FROM notes WHERE id = ?", (nid,)
-                )
+                rows = await db.execute_fetchall("SELECT created_at FROM notes WHERE id = ?", (nid,))
                 if rows:
                     created = rows[0]["created_at"][:10]  # YYYY-MM-DD
                     if date_from and created < date_from:
@@ -102,7 +101,7 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
     max_hops_used = 0
 
     try:
-        from src.ai.graph_rag import graph_expand, build_graph_context_string
+        from src.ai.graph_rag import build_graph_context_string, graph_expand
 
         graph_contexts = await graph_expand(
             seed_note_ids=seed_note_ids,
@@ -116,7 +115,9 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
         if max_hops_used > 0:
             logger.info(
                 "Graph RAG expanded %d seed notes to %d total (max %d hops)",
-                len(seed_note_ids), len(graph_contexts), max_hops_used,
+                len(seed_note_ids),
+                len(graph_contexts),
+                max_hops_used,
             )
 
         context_str = build_graph_context_string(graph_contexts)
@@ -138,7 +139,7 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
     # Phase 4: Build prompt with graph-aware context
     temporal_hint = ""
     if date_from or date_to:
-        temporal_hint = f"\nNote: The user is asking about a specific time period"
+        temporal_hint = "\nNote: The user is asking about a specific time period"
         if date_from:
             temporal_hint += f" (from {date_from})"
         if date_to:
@@ -160,7 +161,10 @@ When answering:
 
     messages = [
         {"role": "system", "content": system_prompt},
-        {"role": "user", "content": f"Context from my notes and knowledge graph:\n\n{context_str}\n\n---\n\nQuestion: {message}"},
+        {
+            "role": "user",
+            "content": f"Context from my notes and knowledge graph:\n\n{context_str}\n\n---\n\nQuestion: {message}",
+        },
     ]
 
     # Phase 4: Call LLM
@@ -186,12 +190,14 @@ When answering:
     sources = []
     for i, ctx in enumerate(graph_contexts[:8]):
         relevance = 1.0 - (ctx.hop * 0.2) - (i * 0.05)
-        sources.append(ChatSource(
-            note_id=ctx.note_id,
-            title=ctx.title,
-            excerpt=ctx.content[:150],
-            relevance=max(0.1, relevance),
-        ))
+        sources.append(
+            ChatSource(
+                note_id=ctx.note_id,
+                title=ctx.title,
+                excerpt=ctx.content[:150],
+                relevance=max(0.1, relevance),
+            )
+        )
 
     # Fallback if no graph contexts (shouldn't happen but be safe)
     if not sources and seed_note_ids:
@@ -201,12 +207,14 @@ When answering:
                 (nid,),
             )
             if rows:
-                sources.append(ChatSource(
-                    note_id=rows[0]["id"],
-                    title=rows[0]["title"],
-                    excerpt=(rows[0]["content"] or "")[:150],
-                    relevance=0.5,
-                ))
+                sources.append(
+                    ChatSource(
+                        note_id=rows[0]["id"],
+                        title=rows[0]["title"],
+                        excerpt=(rows[0]["content"] or "")[:150],
+                        relevance=0.5,
+                    )
+                )
 
     # Phase 5: Compound — store good syntheses as insight notes
     compounded = None

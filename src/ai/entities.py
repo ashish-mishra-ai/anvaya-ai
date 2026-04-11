@@ -7,10 +7,11 @@ a growing ontology of the user's world.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -70,7 +71,10 @@ async def extract_entities(note_id: str) -> list[dict]:
         kwargs = {
             "model": model,
             "messages": [
-                {"role": "system", "content": "You extract structured entities from text. Return valid JSON only."},
+                {
+                    "role": "system",
+                    "content": "You extract structured entities from text. Return valid JSON only.",
+                },
                 {"role": "user", "content": prompt},
             ],
             "temperature": 0.1,
@@ -101,7 +105,7 @@ async def extract_entities(note_id: str) -> list[dict]:
         entities = _heuristic_extract(title, content)
 
     # Store entities
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     stored = []
 
     for ent in entities[:15]:
@@ -135,22 +139,22 @@ async def extract_entities(note_id: str) -> list[dict]:
             )
 
         # Link entity to note
-        try:
+        with contextlib.suppress(Exception):
             await db.execute(
                 """INSERT OR IGNORE INTO entity_mentions
                    (entity_id, note_id, context, created_at)
                    VALUES (?, ?, ?, ?)""",
                 (entity_id, note_id, context[:200], now),
             )
-        except Exception:
-            pass  # Duplicate mention — OK
 
-        stored.append({
-            "id": entity_id,
-            "name": name,
-            "type": etype,
-            "context": context,
-        })
+        stored.append(
+            {
+                "id": entity_id,
+                "name": name,
+                "type": etype,
+                "context": context,
+            }
+        )
 
     await db.commit()
     logger.info("Extracted %d entities from note %s", len(stored), note_id)
@@ -160,12 +164,13 @@ async def extract_entities(note_id: str) -> list[dict]:
 def _heuristic_extract(title: str, content: str) -> list[dict]:
     """Basic heuristic entity extraction when LLM is unavailable."""
     import re
+
     entities = []
 
     text = f"{title} {content}"
 
     # Find capitalized multi-word names (likely people/projects)
-    names = re.findall(r'\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)\b', text)
+    names = re.findall(r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)\b", text)
     seen = set()
     for name in names[:5]:
         if name.lower() not in seen:
@@ -174,8 +179,8 @@ def _heuristic_extract(title: str, content: str) -> list[dict]:
 
     # Find common tech terms
     tech_patterns = [
-        r'\b(Kubernetes|Docker|PostgreSQL|SQLite|Redis|Kafka|Terraform|AWS|GCP|Python|Node\.js|ONNX)\b',
-        r'\b(React|FastAPI|GraphQL|gRPC|REST|YAML|JSON|CI/CD|GitLab|GitHub)\b',
+        r"\b(Kubernetes|Docker|PostgreSQL|SQLite|Redis|Kafka|Terraform|AWS|GCP|Python|Node\.js|ONNX)\b",
+        r"\b(React|FastAPI|GraphQL|gRPC|REST|YAML|JSON|CI/CD|GitLab|GitHub)\b",
     ]
     for pattern in tech_patterns:
         for match in re.findall(pattern, text, re.IGNORECASE)[:3]:
@@ -184,7 +189,7 @@ def _heuristic_extract(title: str, content: str) -> list[dict]:
                 entities.append({"name": match, "type": "technology", "context": ""})
 
     # Find metrics
-    metrics = re.findall(r'\b(MTTR|MTTD|DORA|SLA|SLO|SLI|P[0-3]|OKR)\b', text)
+    metrics = re.findall(r"\b(MTTR|MTTD|DORA|SLA|SLO|SLI|P[0-3]|OKR)\b", text)
     for m in set(metrics):
         if m.lower() not in seen:
             seen.add(m.lower())
@@ -198,7 +203,8 @@ async def get_entity(entity_id: str) -> dict | None:
     db = await get_db()
 
     rows = await db.execute_fetchall(
-        "SELECT * FROM entities WHERE id = ?", (entity_id,),
+        "SELECT * FROM entities WHERE id = ?",
+        (entity_id,),
     )
     if not rows:
         return None

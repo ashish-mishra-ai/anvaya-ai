@@ -1,4 +1,5 @@
 """Tests for Communities + Proactive Insights (Iteration 4)."""
+
 import pytest
 
 
@@ -21,8 +22,9 @@ async def test_insights_empty(client):
 @pytest.mark.asyncio
 async def test_community_detection_with_connections(client):
     """Communities detects clusters from connected notes."""
-    from src.database import get_db
     import uuid
+
+    from src.database import get_db
 
     db = await get_db()
     now = "2026-04-11 00:00:00"
@@ -47,6 +49,7 @@ async def test_community_detection_with_connections(client):
     await db.commit()
 
     from src.ai.communities import detect_communities
+
     communities = await detect_communities(min_strength=0.3)
 
     # Should find 1 community with A, B, C (not D)
@@ -61,6 +64,7 @@ async def test_community_detection_with_connections(client):
 async def test_insights_orphan_detection(client):
     """Insights detects orphan notes (no connections)."""
     import uuid
+
     from src.database import get_db
 
     db = await get_db()
@@ -75,6 +79,7 @@ async def test_insights_orphan_detection(client):
     await db.commit()
 
     from src.ai.proactive import generate_insights
+
     insights = await generate_insights()
 
     orphan_insights = [i for i in insights if i["type"] == "orphan_note"]

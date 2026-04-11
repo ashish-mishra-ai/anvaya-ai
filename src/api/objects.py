@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
@@ -91,23 +91,17 @@ async def _object_row_to_response(row: dict, include_tags: bool = True) -> Objec
 async def _sync_object_tags(object_id: str, tag_names: list[str]) -> None:
     """Sync tags for an object — create missing tags, link/unlink."""
     db = await get_db()
-    await db.execute(
-        "DELETE FROM object_tags WHERE object_id = ? AND source = 'manual'", (object_id,)
-    )
+    await db.execute("DELETE FROM object_tags WHERE object_id = ? AND source = 'manual'", (object_id,))
     for name in tag_names:
         name = name.strip()
         if not name:
             continue
-        row = await db.execute_fetchall(
-            "SELECT id FROM tags WHERE name = ?", (name,)
-        )
+        row = await db.execute_fetchall("SELECT id FROM tags WHERE name = ?", (name,))
         if row:
             tag_id = row[0]["id"]
         else:
             tag_id = str(uuid.uuid4())
-            await db.execute(
-                "INSERT INTO tags (id, name) VALUES (?, ?)", (tag_id, name)
-            )
+            await db.execute("INSERT INTO tags (id, name) VALUES (?, ?)", (tag_id, name))
         await db.execute(
             "INSERT OR IGNORE INTO object_tags (object_id, tag_id, source) VALUES (?, ?, 'manual')",
             (object_id, tag_id),
@@ -115,9 +109,7 @@ async def _sync_object_tags(object_id: str, tag_names: list[str]) -> None:
     await db.commit()
 
 
-def _trigger_object_background_processing(
-    background_tasks: BackgroundTasks, object_id: str
-) -> None:
+def _trigger_object_background_processing(background_tasks: BackgroundTasks, object_id: str) -> None:
     """Fire background AI processing for an object (reuses note pipeline)."""
     from src.ai.tasks import process_note
 
@@ -136,7 +128,7 @@ async def create_object(
     """Create a new typed object."""
     db = await get_db()
     object_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     metadata_json = json.dumps(obj.metadata) if obj.metadata else "{}"
 
@@ -145,8 +137,16 @@ async def create_object(
                freshness, freshness_updated, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, 1.0, ?, ?, ?)""",
         (
-            object_id, obj.type.value, obj.title, obj.content,
-            metadata_json, obj.space_id, int(obj.is_favorite), now, now, now,
+            object_id,
+            obj.type.value,
+            obj.title,
+            obj.content,
+            metadata_json,
+            obj.space_id,
+            int(obj.is_favorite),
+            now,
+            now,
+            now,
         ),
     )
 
@@ -155,8 +155,14 @@ async def create_object(
         """INSERT INTO notes (id, type, title, content, folder_id, is_favorite, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
         (
-            object_id, obj.type.value, obj.title, obj.content,
-            obj.space_id, int(obj.is_favorite), now, now,
+            object_id,
+            obj.type.value,
+            obj.title,
+            obj.content,
+            obj.space_id,
+            int(obj.is_favorite),
+            now,
+            now,
         ),
     )
     await db.commit()
@@ -231,9 +237,7 @@ async def list_objects(
 
     where = " AND ".join(conditions)
 
-    count_row = await db.execute_fetchall(
-        f"SELECT COUNT(*) as cnt FROM objects o WHERE {where}", params
-    )
+    count_row = await db.execute_fetchall(f"SELECT COUNT(*) as cnt FROM objects o WHERE {where}", params)
     total = count_row[0]["cnt"]
 
     offset = (page - 1) * per_page
@@ -255,9 +259,7 @@ async def get_object(
 ) -> ObjectResponse:
     """Get a single object by ID."""
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT * FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,)
-    )
+    rows = await db.execute_fetchall("SELECT * FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Object not found")
     return await _object_row_to_response(rows[0])
@@ -272,13 +274,11 @@ async def update_object(
 ) -> ObjectResponse:
     """Update an existing object."""
     db = await get_db()
-    existing = await db.execute_fetchall(
-        "SELECT * FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,)
-    )
+    existing = await db.execute_fetchall("SELECT * FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,))
     if not existing:
         raise HTTPException(status_code=404, detail="Object not found")
 
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     fields = []
     params: list = []
 
@@ -311,9 +311,7 @@ async def update_object(
     params.append(now)
     params.append(object_id)
 
-    await db.execute(
-        f"UPDATE objects SET {', '.join(fields)} WHERE id = ?", params
-    )
+    await db.execute(f"UPDATE objects SET {', '.join(fields)} WHERE id = ?", params)
 
     # Also update notes table for backward compat
     note_fields = []
@@ -337,9 +335,7 @@ async def update_object(
         note_fields.append("updated_at = ?")
         note_params.append(now)
         note_params.append(object_id)
-        await db.execute(
-            f"UPDATE notes SET {', '.join(note_fields)} WHERE id = ?", note_params
-        )
+        await db.execute(f"UPDATE notes SET {', '.join(note_fields)} WHERE id = ?", note_params)
 
     await db.commit()
 
@@ -360,7 +356,7 @@ async def delete_object(
 ) -> None:
     """Soft delete an object."""
     db = await get_db()
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     result = await db.execute(
         "UPDATE objects SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
@@ -384,14 +380,12 @@ async def toggle_object_favorite(
 ) -> ObjectResponse:
     """Toggle favorite status for an object."""
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT * FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,)
-    )
+    rows = await db.execute_fetchall("SELECT * FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Object not found")
 
     new_fav = 0 if rows[0]["is_favorite"] else 1
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     await db.execute(
         "UPDATE objects SET is_favorite = ?, updated_at = ? WHERE id = ?",
         (new_fav, now, object_id),

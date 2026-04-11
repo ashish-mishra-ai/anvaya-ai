@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.database import get_db
 
@@ -38,7 +38,7 @@ async def update_freshness() -> dict:
     Returns summary dict with counts.
     """
     db = await get_db()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     now_str = now.strftime("%Y-%m-%d %H:%M:%S")
 
     # Fetch all non-deleted objects with their freshness info
@@ -72,9 +72,7 @@ async def update_freshness() -> dict:
             continue
 
         try:
-            ref_time = datetime.strptime(ref_time_str, "%Y-%m-%d %H:%M:%S").replace(
-                tzinfo=timezone.utc
-            )
+            ref_time = datetime.strptime(ref_time_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
         except ValueError:
             continue
 
@@ -84,10 +82,7 @@ async def update_freshness() -> dict:
             continue
 
         # Get decay rate — tag-specific overrides type-specific
-        if object_id in tag_decay_map:
-            decay_rate = tag_decay_map[object_id]
-        else:
-            decay_rate = DEFAULT_DECAY_RATES.get(obj_type, 0.02)
+        decay_rate = tag_decay_map[object_id] if object_id in tag_decay_map else DEFAULT_DECAY_RATES.get(obj_type, 0.02)
 
         # Calculate new freshness: exponential decay
         # freshness = current * (1 - decay_rate) ^ days_since_last_update
@@ -115,7 +110,8 @@ async def update_freshness() -> dict:
 
     logger.info(
         "Freshness update: %d objects updated, %d newly stale",
-        updated_count, newly_stale,
+        updated_count,
+        newly_stale,
     )
 
     return {
@@ -160,7 +156,7 @@ async def refresh_object(object_id: str) -> float:
     Returns the new freshness value.
     """
     db = await get_db()
-    now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now_str = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     result = await db.execute(
         "UPDATE objects SET freshness = 1.0, freshness_updated = ? WHERE id = ? AND deleted_at IS NULL",

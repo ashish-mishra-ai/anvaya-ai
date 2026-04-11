@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import logging
-import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -68,7 +67,7 @@ async def generate_learning_path(topic: str | None = None, tag: str | None = Non
     # Strategy 2: Semantic search by topic if provided
     if topic:
         try:
-            from src.api.search import semantic_search, keyword_search
+            from src.api.search import keyword_search, semantic_search
             from src.utils.vectors import reciprocal_rank_fusion
 
             sem_results = await semantic_search(topic, limit=30)
@@ -129,7 +128,7 @@ async def generate_learning_path(topic: str | None = None, tag: str | None = Non
             "missing": [],
             "recommended_path": [],
             "source_count": 0,
-            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            "generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
             "message": "No notes found to analyze. Start writing about this topic to generate a learning path.",
         }
 
@@ -138,9 +137,7 @@ async def generate_learning_path(topic: str | None = None, tag: str | None = Non
     notes_context = []
     for obj in related_objects[:30]:  # Limit to keep prompt manageable
         content_preview = (obj["content"] or "")[:800]
-        notes_context.append(
-            f"- [{obj['type']}] \"{obj['title']}\" ({obj['created_at']})\n  {content_preview}"
-        )
+        notes_context.append(f'- [{obj["type"]}] "{obj["title"]}" ({obj["created_at"]})\n  {content_preview}')
     notes_text = "\n\n".join(notes_context)
 
     system_prompt = (
@@ -214,7 +211,7 @@ Be concise but specific. Reference actual note titles where relevant."""
         "recommended_path": sections.get("recommended_path", []),
         "raw_analysis": analysis,
         "source_count": len(related_objects),
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        "generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
     }
 
 
@@ -262,7 +259,7 @@ def _parse_learning_sections(text: str) -> dict:
             continue
 
         # Collect bullet points under current section
-        if current_section and stripped and (stripped.startswith("-") or stripped.startswith("*") or stripped[0:1].isdigit()):
+        if current_section and stripped and (stripped.startswith(("-", "*")) or stripped[0:1].isdigit()):
             # Clean up the bullet
             item = stripped.lstrip("-*").strip()
             if item and item[0:1].isdigit():

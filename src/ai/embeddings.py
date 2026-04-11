@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 
 import httpx
@@ -62,9 +61,7 @@ def _load_onnx_session():  # type: ignore[no-untyped-def]
     tokenizer_path = model_dir / "tokenizer.json"
 
     if not model_path.exists():
-        raise FileNotFoundError(
-            f"ONNX model not found at {model_path}. Run the setup first."
-        )
+        raise FileNotFoundError(f"ONNX model not found at {model_path}. Run the setup first.")
 
     import onnxruntime as ort
     from tokenizers import Tokenizer
@@ -162,12 +159,11 @@ async def generate_embeddings(texts: list[str]) -> list[np.ndarray]:
 
     if provider == "local":
         return embed_local(texts)
-    elif provider == "openai":
+    if provider == "openai":
         return await embed_openai(texts)
-    elif provider == "ollama":
+    if provider == "ollama":
         return await embed_ollama(texts)
-    else:
-        raise ValueError(f"Unknown embedding provider: {provider}")
+    raise ValueError(f"Unknown embedding provider: {provider}")
 
 
 async def ensure_model_ready() -> bool:

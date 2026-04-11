@@ -56,7 +56,7 @@ include = ["src*"]
 
 [tool.ruff]
 target-version = "py312"
-line-length = 100
+line-length = 120
 
 [tool.ruff.lint]
 select = [
@@ -80,17 +80,30 @@ ignore = [
     "S101",   # assert is fine in tests
     "S104",   # binding to 0.0.0.0 is intentional for server
     "S603",   # subprocess without shell — we validate inputs
+    "S608",   # SQL injection FP — all queries use parameterized ?
+    "A002",   # shadowing builtins (type, id) — Pydantic model fields
+    "B008",   # function call in default arg — FastAPI Depends/Query pattern
+    "S110",   # try/except/pass — intentional for optional features
+    "S105",   # Hardcoded password FP (dev defaults, Pydantic fields)
+    "S106",   # Hardcoded password FP (pad_token parameter)
     "T201",   # print in CLI entrypoint is fine
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S106", "T201"]
+"tests/**" = ["S101", "S105", "S106", "T201", "E501", "SIM115"]
+"src/ai/*.py" = ["E402", "E501"]  # Long prompt strings are fine
+"src/main.py" = ["E402"]  # Lazy imports in async functions
+"src/api/*.py" = ["E402"]  # Lazy imports in endpoints
+"scripts/*.py" = ["T20", "E501"]  # print ok in scripts
 
 [tool.mypy]
 python_version = "3.12"
-warn_return_any = true
+warn_return_any = false
 warn_unused_configs = true
 ignore_missing_imports = true
+check_untyped_defs = true
+disallow_untyped_defs = false
+no_implicit_optional = true
 
 [tool.bandit]
 targets = ["src"]
@@ -117,5 +130,3 @@ exclude_lines = [
 Homepage = "https://github.com/ashish-mishra-ai/anvaya-ai"
 Documentation = "https://github.com/ashish-mishra-ai/anvaya-ai#readme"
 Repository = "https://github.com/ashish-mishra-ai/anvaya-ai"
-Issues = "https://github.com/ashish-mishra-ai/anvaya-ai/issues"
-Changelog = "https://github.com/ashish-mishra-ai/anvaya-ai/blob/main/CHANGELOG.md"

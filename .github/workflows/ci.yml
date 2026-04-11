@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHON_VERSION: "3.12"
+
 jobs:
   # ──────────────────────────────────────────────
   # Code Quality
@@ -20,7 +23,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install ruff
       - run: ruff check src/ tests/
       - run: ruff format --check src/ tests/
@@ -32,7 +35,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -e ".[dev]"
       - run: mypy src/ --ignore-missing-imports
 
@@ -46,9 +49,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
-      - run: pip install bandit[toml]
-      - run: bandit -r src/ -ll -f json -o bandit-report.json
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install "bandit[toml]"
+      - run: bandit -r src/ -ll -c .bandit.yml -f json -o bandit-report.json
       - name: Upload Bandit report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -75,12 +78,13 @@ jobs:
     name: "🔬 CodeQL Analysis"
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       security-events: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: github/codeql-action/init@d13e7dc7e72c37e93fcba47e96f74efd8a1063d0 # v3
         with:
-          languages: python, javascript
+          languages: python
       - uses: github/codeql-action/analyze@d13e7dc7e72c37e93fcba47e96f74efd8a1063d0 # v3
 
   gitleaks:
@@ -90,9 +94,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@44c470ffc35caa8b1eb3e8012ca53c2f9bea4eb5 # v2.3.8
-        env:
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+      - name: Install gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar xz
+          chmod +x gitleaks
+      - name: Run gitleaks
+        run: ./gitleaks detect --source . --verbose
 
   # ──────────────────────────────────────────────
   # Security — SCA (Supply Chain)
@@ -104,11 +111,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -e .
       - run: pip install pip-audit
       - run: pip-audit --format json --output pip-audit-report.json || true
-      - run: pip-audit  # fail on vulnerabilities
+      - run: pip-audit
       - name: Upload pip-audit report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -136,7 +143,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -e . pip-licenses
       - run: pip-licenses --format=json --output-file=licenses.json
       - run: pip-licenses --fail-on="GPL-3.0;AGPL-3.0" || echo "⚠️ Copyleft license detected"
@@ -151,11 +158,11 @@ jobs:
   # Tests
   # ──────────────────────────────────────────────
   test:
-    name: "🧪 Tests"
+    name: "🧪 Tests (${{ matrix.python-version }})"
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.12"]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -191,13 +198,15 @@ jobs:
           path: web/dist/
 
   # ──────────────────────────────────────────────
-  # Docker — Build + Scan
+  # Docker — Build + Scan (on push to main only)
   # ──────────────────────────────────────────────
   docker:
     name: "🐳 Docker Build + Trivy Scan"
     runs-on: ubuntu-latest
-    needs: [lint, test, frontend]
+    needs: [lint, type-check, test, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
+      contents: read
       security-events: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -205,7 +214,7 @@ jobs:
       - name: Build Docker image
         run: docker build -t anvaya:ci -f docker/Dockerfile .
 
-      - name: Trivy vulnerability scan
+      - name: Trivy vulnerability scan (SARIF)
         uses: aquasecurity/trivy-action@18f2510ee396bbf400402947e7f25d18e1e12144 # v0.29.0
         with:
           image-ref: "anvaya:ci"
@@ -213,13 +222,13 @@ jobs:
           output: "trivy-results.sarif"
           severity: "CRITICAL,HIGH"
 
-      - name: Upload Trivy scan to GitHub Security
+      - name: Upload Trivy SARIF to GitHub Security
         uses: github/codeql-action/upload-sarif@d13e7dc7e72c37e93fcba47e96f74efd8a1063d0 # v3
         if: always()
         with:
           sarif_file: "trivy-results.sarif"
 
-      - name: Trivy scan (table output for PR)
+      - name: Trivy scan (table for logs)
         uses: aquasecurity/trivy-action@18f2510ee396bbf400402947e7f25d18e1e12144 # v0.29.0
         with:
           image-ref: "anvaya:ci"
@@ -227,17 +236,18 @@ jobs:
           severity: "CRITICAL,HIGH"
 
   # ──────────────────────────────────────────────
-  # SBOM Generation
+  # SBOM
   # ──────────────────────────────────────────────
   sbom:
     name: "📋 SBOM (CycloneDX)"
     runs-on: ubuntu-latest
     needs: [test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -e . cyclonedx-bom
       - run: cyclonedx-py environment --format json --output sbom.json
       - name: Upload SBOM

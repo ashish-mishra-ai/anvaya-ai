@@ -65,3 +65,7 @@ CLAUDE.md
 GEMINI.md
 AGENTS.md
 .code-review-graph/
+
+# Internal docs (trade secrets, PRDs, strategies)
+docs/*.md
+!docs/screenshots/

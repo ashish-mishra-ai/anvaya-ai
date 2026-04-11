@@ -17,6 +17,7 @@ router = APIRouter(prefix="/style", tags=["style"])
 
 # --- Request/Response models ---
 
+
 class StyleSampleCreate(BaseModel):
     context: str = Field(
         default="general",
@@ -50,6 +51,7 @@ class StyleGenerateResponse(BaseModel):
 
 # --- Helpers ---
 
+
 def _ai_configured() -> bool:
     cfg = get_config()
     if cfg.ai.provider == "ollama":
@@ -58,6 +60,7 @@ def _ai_configured() -> bool:
 
 
 # --- Endpoints ---
+
 
 @router.post("/sample", response_model=StyleSampleResponse)
 async def add_sample(
@@ -85,7 +88,7 @@ async def add_sample(
         )
     except Exception as e:
         logger.error("Failed to add style sample: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to add style sample: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to add style sample: {e}") from e
 
 
 @router.post("/generate", response_model=StyleGenerateResponse)
@@ -113,10 +116,10 @@ async def generate_styled_text(
         )
     except RuntimeError as e:
         logger.error("Style generation failed: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
     except Exception as e:
         logger.error("Style generation error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Style generation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Style generation failed: {e}") from e
 
 
 @router.get("/samples", response_model=list[StyleSampleResponse])
@@ -132,7 +135,7 @@ async def list_samples(
         return [StyleSampleResponse(**s) for s in samples]
     except Exception as e:
         logger.error("Failed to list style samples: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to list samples: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to list samples: {e}") from e
 
 
 @router.delete("/samples/{sample_id}")
@@ -152,4 +155,4 @@ async def delete_sample(
         raise
     except Exception as e:
         logger.error("Failed to delete style sample: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to delete sample: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete sample: {e}") from e

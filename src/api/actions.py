@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -46,9 +46,13 @@ async def list_actions(
 
     return [
         ActionItemResponse(
-            id=r["id"], note_id=r["note_id"], text=r["text"],
-            assignee=r["assignee"], due_date=r["due_date"],
-            status=r["status"], created_at=r["created_at"],
+            id=r["id"],
+            note_id=r["note_id"],
+            text=r["text"],
+            assignee=r["assignee"],
+            due_date=r["due_date"],
+            status=r["status"],
+            created_at=r["created_at"],
             note_title=r["note_title"],
         )
         for r in rows
@@ -63,7 +67,7 @@ async def create_action(
     """Create a new action item."""
     db = await get_db()
     action_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     await db.execute(
         """INSERT INTO action_items (id, note_id, text, assignee, due_date, status, created_at)
@@ -81,9 +85,13 @@ async def create_action(
     )
     r = rows[0]
     return ActionItemResponse(
-        id=r["id"], note_id=r["note_id"], text=r["text"],
-        assignee=r["assignee"], due_date=r["due_date"],
-        status=r["status"], created_at=r["created_at"],
+        id=r["id"],
+        note_id=r["note_id"],
+        text=r["text"],
+        assignee=r["assignee"],
+        due_date=r["due_date"],
+        status=r["status"],
+        created_at=r["created_at"],
         note_title=r["note_title"],
     )
 
@@ -96,9 +104,7 @@ async def update_action(
 ) -> ActionItemResponse:
     """Update an action item."""
     db = await get_db()
-    existing = await db.execute_fetchall(
-        "SELECT * FROM action_items WHERE id = ?", (action_id,)
-    )
+    existing = await db.execute_fetchall("SELECT * FROM action_items WHERE id = ?", (action_id,))
     if not existing:
         raise HTTPException(status_code=404, detail="Action item not found")
 
@@ -121,9 +127,7 @@ async def update_action(
         raise HTTPException(status_code=400, detail="No fields to update")
 
     params.append(action_id)
-    await db.execute(
-        f"UPDATE action_items SET {', '.join(fields)} WHERE id = ?", params
-    )
+    await db.execute(f"UPDATE action_items SET {', '.join(fields)} WHERE id = ?", params)
     await db.commit()
 
     rows = await db.execute_fetchall(
@@ -134,9 +138,13 @@ async def update_action(
     )
     r = rows[0]
     return ActionItemResponse(
-        id=r["id"], note_id=r["note_id"], text=r["text"],
-        assignee=r["assignee"], due_date=r["due_date"],
-        status=r["status"], created_at=r["created_at"],
+        id=r["id"],
+        note_id=r["note_id"],
+        text=r["text"],
+        assignee=r["assignee"],
+        due_date=r["due_date"],
+        status=r["status"],
+        created_at=r["created_at"],
         note_title=r["note_title"],
     )
 
@@ -148,9 +156,7 @@ async def delete_action(
 ) -> None:
     """Delete an action item."""
     db = await get_db()
-    result = await db.execute(
-        "DELETE FROM action_items WHERE id = ?", (action_id,)
-    )
+    result = await db.execute("DELETE FROM action_items WHERE id = ?", (action_id,))
     await db.commit()
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="Action item not found")

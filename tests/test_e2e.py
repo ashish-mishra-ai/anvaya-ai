@@ -1,18 +1,23 @@
 """End-to-end tests — full user workflows from note creation to intelligence."""
-import pytest
+
 import asyncio
+
+import pytest
 
 
 @pytest.mark.asyncio
 async def test_e2e_note_lifecycle(client):
     """E2E: Create → update → favorite → search → delete."""
     # Create
-    resp = await client.post("/api/v1/notes", json={
-        "title": "Sprint Planning",
-        "content": "Planned deployment of v2.0 to production. Sofia leads QA.",
-        "type": "meeting",
-        "tags": ["sprint", "deployment"],
-    })
+    resp = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Sprint Planning",
+            "content": "Planned deployment of v2.0 to production. Sofia leads QA.",
+            "type": "meeting",
+            "tags": ["sprint", "deployment"],
+        },
+    )
     assert resp.status_code == 201
     note = resp.json()
     nid = note["id"]
@@ -21,9 +26,12 @@ async def test_e2e_note_lifecycle(client):
     assert len(note["tags"]) == 2
 
     # Update
-    resp = await client.put(f"/api/v1/notes/{nid}", json={
-        "content": "Planned deployment of v2.0. Sofia leads QA. Marcus handles infra.",
-    })
+    resp = await client.put(
+        f"/api/v1/notes/{nid}",
+        json={
+            "content": "Planned deployment of v2.0. Sofia leads QA. Marcus handles infra.",
+        },
+    )
     assert resp.status_code == 200
     assert "Marcus" in resp.json()["content"]
 
@@ -51,18 +59,27 @@ async def test_e2e_note_lifecycle(client):
 async def test_e2e_graph_builds_on_creation(client):
     """E2E: Creating multiple related notes builds a knowledge graph."""
     # Create related notes
-    note1 = await client.post("/api/v1/notes", json={
-        "title": "Kubernetes Architecture",
-        "content": "Using EKS with Terraform for multi-cloud. Deploy microservices.",
-    })
-    note2 = await client.post("/api/v1/notes", json={
-        "title": "Terraform Strategy",
-        "content": "Terraform modules for AWS and GCP. Infrastructure as code.",
-    })
-    note3 = await client.post("/api/v1/notes", json={
-        "title": "AWS Cost Analysis",
-        "content": "EKS costs $500/mo. Consider spot instances for Terraform workers.",
-    })
+    note1 = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Kubernetes Architecture",
+            "content": "Using EKS with Terraform for multi-cloud. Deploy microservices.",
+        },
+    )
+    note2 = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Terraform Strategy",
+            "content": "Terraform modules for AWS and GCP. Infrastructure as code.",
+        },
+    )
+    note3 = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "AWS Cost Analysis",
+            "content": "EKS costs $500/mo. Consider spot instances for Terraform workers.",
+        },
+    )
     assert note1.status_code == 201
     assert note2.status_code == 201
     assert note3.status_code == 201
@@ -81,20 +98,35 @@ async def test_e2e_graph_builds_on_creation(client):
 async def test_e2e_action_items_workflow(client):
     """E2E: Create note → add actions → complete → verify in listing."""
     # Create meeting note
-    note = await client.post("/api/v1/notes", json={
-        "title": "1:1 with Alex",
-        "content": "Discussed roadmap priorities",
-        "type": "meeting",
-    })
+    note = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "1:1 with Alex",
+            "content": "Discussed roadmap priorities",
+            "type": "meeting",
+        },
+    )
     nid = note.json()["id"]
 
     # Add action items
-    a1 = await client.post("/api/v1/actions", json={
-        "note_id": nid, "text": "Review PR #42", "assignee": "Alex", "due_date": "2026-04-12",
-    })
-    a2 = await client.post("/api/v1/actions", json={
-        "note_id": nid, "text": "Update docs", "assignee": "Self", "due_date": "2026-04-15",
-    })
+    a1 = await client.post(
+        "/api/v1/actions",
+        json={
+            "note_id": nid,
+            "text": "Review PR #42",
+            "assignee": "Alex",
+            "due_date": "2026-04-12",
+        },
+    )
+    a2 = await client.post(
+        "/api/v1/actions",
+        json={
+            "note_id": nid,
+            "text": "Update docs",
+            "assignee": "Self",
+            "due_date": "2026-04-15",
+        },
+    )
     assert a1.status_code == 201
     assert a2.status_code == 201
 
@@ -119,15 +151,30 @@ async def test_e2e_folder_organization(client):
     personal_id = personal.json()["id"]
 
     # Create notes in folders
-    await client.post("/api/v1/notes", json={
-        "title": "Sprint Review", "content": "x", "folder_id": work_id,
-    })
-    await client.post("/api/v1/notes", json={
-        "title": "Grocery List", "content": "y", "folder_id": personal_id,
-    })
-    await client.post("/api/v1/notes", json={
-        "title": "1:1 Notes", "content": "z", "folder_id": work_id,
-    })
+    await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Sprint Review",
+            "content": "x",
+            "folder_id": work_id,
+        },
+    )
+    await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Grocery List",
+            "content": "y",
+            "folder_id": personal_id,
+        },
+    )
+    await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "1:1 Notes",
+            "content": "z",
+            "folder_id": work_id,
+        },
+    )
 
     # List notes filtered by folder
     resp = await client.get(f"/api/v1/notes?folder_id={work_id}")
@@ -141,10 +188,13 @@ async def test_e2e_folder_organization(client):
 @pytest.mark.asyncio
 async def test_e2e_entity_extraction_manual(client):
     """E2E: Create note → manually extract entities → query."""
-    note = await client.post("/api/v1/notes", json={
-        "title": "Architecture Review",
-        "content": "Alex Chen presented the new microservices architecture using Kubernetes and gRPC.",
-    })
+    note = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Architecture Review",
+            "content": "Alex Chen presented the new microservices architecture using Kubernetes and gRPC.",
+        },
+    )
     nid = note.json()["id"]
 
     # Manual extract (uses heuristic if LLM unavailable)
@@ -162,9 +212,13 @@ async def test_e2e_entity_extraction_manual(client):
 async def test_e2e_memory_tier_promotion(client):
     """E2E: Note starts sensory → access 3x → gets promoted."""
     # Create note
-    note = await client.post("/api/v1/notes", json={
-        "title": "Important Idea", "content": "This should persist",
-    })
+    note = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Important Idea",
+            "content": "This should persist",
+        },
+    )
     nid = note.json()["id"]
 
     # Initialize tiers
@@ -189,6 +243,7 @@ async def test_e2e_memory_tier_promotion(client):
 async def test_e2e_insights_from_real_data(client):
     """E2E: Create notes with action items → get proactive insights."""
     import uuid
+
     from src.database import get_db
 
     db = await get_db()
@@ -218,10 +273,13 @@ async def test_e2e_insights_from_real_data(client):
 async def test_e2e_search_to_chat_flow(client):
     """E2E: Search finds notes → same notes appear as chat context sources."""
     # Create searchable note
-    await client.post("/api/v1/notes", json={
-        "title": "PostgreSQL Optimization",
-        "content": "Added connection pooling with PgBouncer. Reduced P99 latency by 40%.",
-    })
+    await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "PostgreSQL Optimization",
+            "content": "Added connection pooling with PgBouncer. Reduced P99 latency by 40%.",
+        },
+    )
 
     # Search should find it
     resp = await client.get("/api/v1/search?q=postgresql+optimization")
@@ -231,8 +289,11 @@ async def test_e2e_search_to_chat_flow(client):
 
     # Chat should use it as context (even if LLM call fails, sources should be there)
     # Note: LLM may not be available in test, so we just verify the endpoint doesn't crash
-    resp = await client.post("/api/v1/ai/chat", json={
-        "message": "What did we do for PostgreSQL?",
-    })
+    resp = await client.post(
+        "/api/v1/ai/chat",
+        json={
+            "message": "What did we do for PostgreSQL?",
+        },
+    )
     # May return 200 (LLM works) or 500 (LLM unavailable in test)
     assert resp.status_code in (200, 500)

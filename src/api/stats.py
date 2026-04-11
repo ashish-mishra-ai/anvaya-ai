@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from src.api.objects import _object_row_to_response
 from src.auth import get_current_user
 from src.database import get_db
-from src.models import FreshnessReport, ObjectResponse, StatsResponse
-from src.api.objects import _object_row_to_response
+from src.models import FreshnessReport, StatsResponse
 
 logger = logging.getLogger("anvaya.api.stats")
 
@@ -23,28 +23,20 @@ async def get_stats(
 ) -> StatsResponse:
     """Return dashboard statistics."""
     db = await get_db()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     week_ago = (now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
 
     # Total counts
-    total_notes_row = await db.execute_fetchall(
-        "SELECT COUNT(*) as cnt FROM notes WHERE deleted_at IS NULL"
-    )
+    total_notes_row = await db.execute_fetchall("SELECT COUNT(*) as cnt FROM notes WHERE deleted_at IS NULL")
     total_notes = total_notes_row[0]["cnt"]
 
-    total_connections_row = await db.execute_fetchall(
-        "SELECT COUNT(*) as cnt FROM connections"
-    )
+    total_connections_row = await db.execute_fetchall("SELECT COUNT(*) as cnt FROM connections")
     total_connections = total_connections_row[0]["cnt"]
 
-    total_tags_row = await db.execute_fetchall(
-        "SELECT COUNT(*) as cnt FROM tags"
-    )
+    total_tags_row = await db.execute_fetchall("SELECT COUNT(*) as cnt FROM tags")
     total_tags = total_tags_row[0]["cnt"]
 
-    total_actions_row = await db.execute_fetchall(
-        "SELECT COUNT(*) as cnt FROM action_items"
-    )
+    total_actions_row = await db.execute_fetchall("SELECT COUNT(*) as cnt FROM action_items")
     total_action_items = total_actions_row[0]["cnt"]
 
     # This week counts
@@ -136,9 +128,7 @@ async def freshness_analytics(
     db = await get_db()
 
     # Total objects
-    total_row = await db.execute_fetchall(
-        "SELECT COUNT(*) as cnt FROM objects WHERE deleted_at IS NULL"
-    )
+    total_row = await db.execute_fetchall("SELECT COUNT(*) as cnt FROM objects WHERE deleted_at IS NULL")
     total_objects = total_row[0]["cnt"]
 
     if total_objects == 0:
@@ -158,9 +148,7 @@ async def freshness_analytics(
     aging_count = total_objects - fresh_count - stale_count
 
     # Average freshness
-    avg_row = await db.execute_fetchall(
-        "SELECT AVG(freshness) as avg_f FROM objects WHERE deleted_at IS NULL"
-    )
+    avg_row = await db.execute_fetchall("SELECT AVG(freshness) as avg_f FROM objects WHERE deleted_at IS NULL")
     avg_freshness = round(avg_row[0]["avg_f"] or 1.0, 4)
 
     # Stale objects list (top 20)
@@ -189,8 +177,7 @@ async def trigger_freshness_update(
     """Manually trigger freshness decay update for all objects."""
     from src.ai.decay import update_freshness
 
-    result = await update_freshness()
-    return result
+    return await update_freshness()
 
 
 @router.post("/analytics/freshness/{object_id}/refresh")
@@ -205,4 +192,4 @@ async def refresh_object_freshness(
         new_freshness = await refresh_object(object_id)
         return {"object_id": object_id, "freshness": new_freshness}
     except ValueError:
-        raise HTTPException(status_code=404, detail="Object not found")
+        raise HTTPException(status_code=404, detail="Object not found") from None

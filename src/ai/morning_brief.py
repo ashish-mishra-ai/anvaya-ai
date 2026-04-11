@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from src.config import get_config
 from src.database import get_db
@@ -28,7 +29,7 @@ async def generate_morning_brief() -> dict:
     """
     cfg = get_config()
     db = await get_db()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     today = now.strftime("%Y-%m-%d")
     yesterday = (now - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
     week_ago = (now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
@@ -135,7 +136,7 @@ async def generate_morning_brief() -> dict:
         for c in recent_connections[:5]:
             src = c["source_title"] or c["source_note_id"][:8]
             tgt = c["target_title"] or c["target_note_id"][:8]
-            sections.append(f"  - \"{src}\" ↔ \"{tgt}\" (strength: {c['strength']:.2f})")
+            sections.append(f'  - "{src}" ↔ "{tgt}" (strength: {c["strength"]:.2f})')
 
     # Overdue actions
     if overdue_actions:
@@ -157,13 +158,13 @@ async def generate_morning_brief() -> dict:
         sections.append(f"\n## 🌱 Ideas Needing Attention ({len(stale_ideas)})")
         for idea in stale_ideas:
             updated = idea.get("updated_at", idea.get("created_at", "unknown"))
-            sections.append(f"  - \"{idea['title']}\" — last updated {updated}")
+            sections.append(f'  - "{idea["title"]}" — last updated {updated}')
 
     # Low freshness
     if stale_objects:
         sections.append(f"\n## 📉 Stale Knowledge (freshness < 0.3) ({len(stale_objects)})")
         for obj in stale_objects:
-            sections.append(f"  - [{obj['type']}] \"{obj['title']}\" — freshness {obj['freshness']:.2f}")
+            sections.append(f'  - [{obj["type"]}] "{obj["title"]}" — freshness {obj["freshness"]:.2f}')
 
     context = "\n".join(sections)
 
@@ -197,7 +198,10 @@ Be concise, warm, and actionable. Use markdown formatting. Skip sections that ha
             response = await acompletion(
                 model=model,
                 messages=[
-                    {"role": "system", "content": "You are Anvaya, a helpful personal knowledge assistant."},
+                    {
+                        "role": "system",
+                        "content": "You are Anvaya, a helpful personal knowledge assistant.",
+                    },
                     {"role": "user", "content": prompt},
                 ],
                 api_base=cfg.ai.api_base,
@@ -209,7 +213,10 @@ Be concise, warm, and actionable. Use markdown formatting. Skip sections that ha
             response = await acompletion(
                 model=model,
                 messages=[
-                    {"role": "system", "content": "You are Anvaya, a helpful personal knowledge assistant."},
+                    {
+                        "role": "system",
+                        "content": "You are Anvaya, a helpful personal knowledge assistant.",
+                    },
                     {"role": "user", "content": prompt},
                 ],
                 api_key=cfg.ai.api_key,
@@ -255,13 +262,9 @@ Be concise, warm, and actionable. Use markdown formatting. Skip sections that ha
             }
             for c in recent_connections[:10]
         ],
-        "stale_ideas": [
-            {"id": i["id"], "title": i["title"]}
-            for i in stale_ideas
-        ],
+        "stale_ideas": [{"id": i["id"], "title": i["title"]} for i in stale_ideas],
         "stale_objects": [
-            {"id": o["id"], "title": o["title"], "type": o["type"], "freshness": o["freshness"]}
-            for o in stale_objects
+            {"id": o["id"], "title": o["title"], "type": o["type"], "freshness": o["freshness"]} for o in stale_objects
         ],
     }
 
@@ -300,7 +303,7 @@ Be concise, warm, and actionable. Use markdown formatting. Skip sections that ha
 async def get_todays_brief() -> dict | None:
     """Check if a morning brief already exists for today."""
     db = await get_db()
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
 
     rows = await db.execute_fetchall(
         """SELECT id, title, content, metadata, created_at
@@ -316,10 +319,8 @@ async def get_todays_brief() -> dict | None:
     r = rows[0]
     data = {}
     if r["metadata"]:
-        try:
+        with contextlib.suppress(json.JSONDecodeError, TypeError):
             data = json.loads(r["metadata"])
-        except (json.JSONDecodeError, TypeError):
-            pass
 
     return {
         "id": r["id"],
@@ -347,17 +348,17 @@ async def get_brief_history(limit: int = 30) -> list[dict]:
     for r in rows:
         data = {}
         if r["metadata"]:
-            try:
+            with contextlib.suppress(json.JSONDecodeError, TypeError):
                 data = json.loads(r["metadata"])
-            except (json.JSONDecodeError, TypeError):
-                pass
-        result.append({
-            "id": r["id"],
-            "date": r["period_start"],
-            "title": r["title"],
-            "content": r["content"],
-            "data": data,
-            "created_at": r["created_at"],
-        })
+        result.append(
+            {
+                "id": r["id"],
+                "date": r["period_start"],
+                "title": r["title"],
+                "content": r["content"],
+                "data": data,
+                "created_at": r["created_at"],
+            }
+        )
 
     return result

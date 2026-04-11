@@ -97,6 +97,7 @@ async def entity_graph(
     Returns nodes (entities) and edges (co-mentioned in same notes).
     """
     from src.database import get_db
+
     db = await get_db()
 
     # Get all entities

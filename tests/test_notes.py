@@ -9,16 +9,19 @@ async def test_health(client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
-    assert data["version"] == "0.1.0"
+    assert data["version"] == "0.2.0"
 
 
 @pytest.mark.asyncio
 async def test_create_note(client):
-    resp = await client.post("/api/v1/notes", json={
-        "title": "Test Note",
-        "content": "Hello world",
-        "type": "note",
-    })
+    resp = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Test Note",
+            "content": "Hello world",
+            "type": "note",
+        },
+    )
     assert resp.status_code == 201
     data = resp.json()
     assert data["title"] == "Test Note"
@@ -31,10 +34,13 @@ async def test_create_note(client):
 @pytest.mark.asyncio
 async def test_get_note(client):
     # Create first
-    create_resp = await client.post("/api/v1/notes", json={
-        "title": "Get Me",
-        "content": "Find this note",
-    })
+    create_resp = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Get Me",
+            "content": "Find this note",
+        },
+    )
     note_id = create_resp.json()["id"]
 
     # Get it
@@ -60,16 +66,22 @@ async def test_list_notes(client):
 
 @pytest.mark.asyncio
 async def test_update_note(client):
-    create_resp = await client.post("/api/v1/notes", json={
-        "title": "Original",
-        "content": "Before",
-    })
+    create_resp = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Original",
+            "content": "Before",
+        },
+    )
     note_id = create_resp.json()["id"]
 
-    resp = await client.put(f"/api/v1/notes/{note_id}", json={
-        "title": "Updated",
-        "content": "After",
-    })
+    resp = await client.put(
+        f"/api/v1/notes/{note_id}",
+        json={
+            "title": "Updated",
+            "content": "After",
+        },
+    )
     assert resp.status_code == 200
     data = resp.json()
     assert data["title"] == "Updated"
@@ -78,10 +90,13 @@ async def test_update_note(client):
 
 @pytest.mark.asyncio
 async def test_delete_note(client):
-    create_resp = await client.post("/api/v1/notes", json={
-        "title": "Delete Me",
-        "content": "Goodbye",
-    })
+    create_resp = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Delete Me",
+            "content": "Goodbye",
+        },
+    )
     note_id = create_resp.json()["id"]
 
     resp = await client.delete(f"/api/v1/notes/{note_id}")

@@ -1,8 +1,9 @@
 """Comprehensive API tests for Notes, Folders, Tags CRUD."""
+
 import pytest
 
-
 # ── Notes CRUD ──
+
 
 @pytest.mark.asyncio
 async def test_create_note_minimal(client):
@@ -19,12 +20,15 @@ async def test_create_note_minimal(client):
 @pytest.mark.asyncio
 async def test_create_note_all_fields(client):
     """Create note with all optional fields."""
-    resp = await client.post("/api/v1/notes", json={
-        "title": "Full Note",
-        "content": "Detailed content here",
-        "type": "meeting",
-        "tags": ["engineering", "weekly"],
-    })
+    resp = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Full Note",
+            "content": "Detailed content here",
+            "type": "meeting",
+            "tags": ["engineering", "weekly"],
+        },
+    )
     assert resp.status_code == 201
     data = resp.json()
     assert data["type"] == "meeting"
@@ -120,6 +124,7 @@ async def test_favorite_note(client):
 
 # ── Folders CRUD ──
 
+
 @pytest.mark.asyncio
 async def test_create_folder(client):
     """Create a folder."""
@@ -162,6 +167,7 @@ async def test_delete_folder(client):
 
 # ── Tags CRUD ──
 
+
 @pytest.mark.asyncio
 async def test_create_tag(client):
     """Create a tag."""
@@ -201,14 +207,20 @@ async def test_duplicate_tag_fails(client):
 
 # ── Note with Folder ──
 
+
 @pytest.mark.asyncio
 async def test_note_in_folder(client):
     """Create note in a specific folder."""
     folder = await client.post("/api/v1/folders", json={"name": "Projects"})
     fid = folder.json()["id"]
 
-    note = await client.post("/api/v1/notes", json={
-        "title": "In Folder", "content": "x", "folder_id": fid,
-    })
+    note = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "In Folder",
+            "content": "x",
+            "folder_id": fid,
+        },
+    )
     assert note.status_code == 201
     assert note.json()["folder_id"] == fid

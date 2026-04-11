@@ -6,10 +6,13 @@ import pytest
 @pytest.mark.asyncio
 async def test_connections_empty(client):
     # Create a note
-    create_resp = await client.post("/api/v1/notes", json={
-        "title": "Lonely Note",
-        "content": "No connections yet",
-    })
+    create_resp = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Lonely Note",
+            "content": "No connections yet",
+        },
+    )
     note_id = create_resp.json()["id"]
 
     resp = await client.get(f"/api/v1/ai/connections/{note_id}")

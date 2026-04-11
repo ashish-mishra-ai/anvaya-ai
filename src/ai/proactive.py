@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from src.database import get_db
 
@@ -25,7 +25,7 @@ async def generate_insights(limit: int = 10) -> list[dict]:
     [{id, type, title, description, related_notes, priority, created_at}]
     """
     db = await get_db()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     insights: list[dict] = []
 
     # 1. Stale action items (overdue)
@@ -39,15 +39,17 @@ async def generate_insights(limit: int = 10) -> list[dict]:
         (now.strftime("%Y-%m-%d"),),
     )
     for item in overdue:
-        insights.append({
-            "id": str(uuid.uuid4()),
-            "type": "stale_commitment",
-            "title": f"Overdue: {item['text'][:60]}",
-            "description": f"From \"{item['note_title']}\" — due {item['due_date']}, still {item['status']}",
-            "related_notes": [{"id": item["note_id"], "title": item["note_title"]}],
-            "priority": "high",
-            "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-        })
+        insights.append(
+            {
+                "id": str(uuid.uuid4()),
+                "type": "stale_commitment",
+                "title": f"Overdue: {item['text'][:60]}",
+                "description": f'From "{item["note_title"]}" — due {item["due_date"]}, still {item["status"]}',
+                "related_notes": [{"id": item["note_id"], "title": item["note_title"]}],
+                "priority": "high",
+                "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
 
     # 2. Weak connections that might be significant
     # Find note pairs with low-but-nonzero connection strength
@@ -63,18 +65,20 @@ async def generate_insights(limit: int = 10) -> list[dict]:
            ORDER BY c.strength DESC LIMIT 3""",
     )
     for conn in weak_connections:
-        insights.append({
-            "id": str(uuid.uuid4()),
-            "type": "hidden_connection",
-            "title": f"Hidden link: {conn['source_title'][:30]} ↔ {conn['target_title'][:30]}",
-            "description": f"Weak but potentially interesting connection (strength {conn['strength']:.0%}): {conn['explanation']}",
-            "related_notes": [
-                {"id": conn["source_note_id"], "title": conn["source_title"]},
-                {"id": conn["target_note_id"], "title": conn["target_title"]},
-            ],
-            "priority": "medium",
-            "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-        })
+        insights.append(
+            {
+                "id": str(uuid.uuid4()),
+                "type": "hidden_connection",
+                "title": f"Hidden link: {conn['source_title'][:30]} ↔ {conn['target_title'][:30]}",
+                "description": f"Weak but potentially interesting connection (strength {conn['strength']:.0%}): {conn['explanation']}",
+                "related_notes": [
+                    {"id": conn["source_note_id"], "title": conn["source_title"]},
+                    {"id": conn["target_note_id"], "title": conn["target_title"]},
+                ],
+                "priority": "medium",
+                "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
 
     # 3. Orphan notes (no connections)
     orphans = await db.execute_fetchall(
@@ -87,15 +91,17 @@ async def generate_insights(limit: int = 10) -> list[dict]:
            ORDER BY n.created_at DESC LIMIT 3""",
     )
     for orphan in orphans:
-        insights.append({
-            "id": str(uuid.uuid4()),
-            "type": "orphan_note",
-            "title": f"Isolated: {orphan['title'][:50]}",
-            "description": "This note has no connections to other notes. Consider linking it or it may get forgotten.",
-            "related_notes": [{"id": orphan["id"], "title": orphan["title"]}],
-            "priority": "low",
-            "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-        })
+        insights.append(
+            {
+                "id": str(uuid.uuid4()),
+                "type": "orphan_note",
+                "title": f"Isolated: {orphan['title'][:50]}",
+                "description": "This note has no connections to other notes. Consider linking it or it may get forgotten.",
+                "related_notes": [{"id": orphan["id"], "title": orphan["title"]}],
+                "priority": "low",
+                "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
 
     # 4. Notes not updated in 30+ days with high connection count
     stale_hubs = await db.execute_fetchall(
@@ -110,15 +116,17 @@ async def generate_insights(limit: int = 10) -> list[dict]:
         ((now - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S"),),
     )
     for hub in stale_hubs:
-        insights.append({
-            "id": str(uuid.uuid4()),
-            "type": "stale_hub",
-            "title": f"Stale hub: {hub['title'][:50]}",
-            "description": f"Connected to {hub['conn_count']} other notes but not updated since {hub['updated_at'][:10]}. May need a refresh.",
-            "related_notes": [{"id": hub["id"], "title": hub["title"]}],
-            "priority": "medium",
-            "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-        })
+        insights.append(
+            {
+                "id": str(uuid.uuid4()),
+                "type": "stale_hub",
+                "title": f"Stale hub: {hub['title'][:50]}",
+                "description": f"Connected to {hub['conn_count']} other notes but not updated since {hub['updated_at'][:10]}. May need a refresh.",
+                "related_notes": [{"id": hub["id"], "title": hub["title"]}],
+                "priority": "medium",
+                "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
 
     # 5. Entity mentions trending up (mentioned 3+ times recently)
     try:
@@ -133,15 +141,17 @@ async def generate_insights(limit: int = 10) -> list[dict]:
             ((now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S"),),
         )
         for ent in recent_entities:
-            insights.append({
-                "id": str(uuid.uuid4()),
-                "type": "trending_entity",
-                "title": f"Trending: {ent['name']} ({ent['type']})",
-                "description": f"Mentioned in {ent['recent_mentions']} notes this week (total: {ent['mention_count']}x). This seems important right now.",
-                "related_notes": [],
-                "priority": "low",
-                "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-            })
+            insights.append(
+                {
+                    "id": str(uuid.uuid4()),
+                    "type": "trending_entity",
+                    "title": f"Trending: {ent['name']} ({ent['type']})",
+                    "description": f"Mentioned in {ent['recent_mentions']} notes this week (total: {ent['mention_count']}x). This seems important right now.",
+                    "related_notes": [],
+                    "priority": "low",
+                    "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+                }
+            )
     except Exception:
         pass  # Entity table might not exist yet
 

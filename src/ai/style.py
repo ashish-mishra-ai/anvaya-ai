@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -32,9 +32,7 @@ async def _ensure_table() -> None:
 async def _enforce_max_samples() -> None:
     """Delete oldest samples if count exceeds MAX_SAMPLES."""
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT COUNT(*) as cnt FROM style_samples"
-    )
+    rows = await db.execute_fetchall("SELECT COUNT(*) as cnt FROM style_samples")
     count = rows[0]["cnt"]
     if count > MAX_SAMPLES:
         excess = count - MAX_SAMPLES
@@ -65,7 +63,7 @@ async def add_style_sample(context: str, sample_text: str) -> str:
         context = "general"
 
     sample_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     await db.execute(
         "INSERT INTO style_samples (id, context, sample_text, created_at) VALUES (?, ?, ?, ?)",
@@ -112,9 +110,7 @@ async def delete_style_sample(sample_id: str) -> bool:
     await _ensure_table()
     db = await get_db()
 
-    rows = await db.execute_fetchall(
-        "SELECT id FROM style_samples WHERE id = ?", (sample_id,)
-    )
+    rows = await db.execute_fetchall("SELECT id FROM style_samples WHERE id = ?", (sample_id,))
     if not rows:
         return False
 
@@ -164,10 +160,7 @@ async def generate_in_style(prompt: str, context: str = "general", max_tokens: i
 
     # Build style examples block
     if samples:
-        style_examples = "\n\n---\n\n".join(
-            f"[Example — {s['context']}]\n{s['sample_text']}"
-            for s in samples
-        )
+        style_examples = "\n\n---\n\n".join(f"[Example — {s['context']}]\n{s['sample_text']}" for s in samples)
         style_instruction = (
             "The user has provided writing samples that reflect their personal style. "
             "Write in the same style as these examples. Match the tone, vocabulary, "
@@ -176,8 +169,7 @@ async def generate_in_style(prompt: str, context: str = "general", max_tokens: i
         )
     else:
         style_instruction = (
-            "No writing style samples are available yet. "
-            "Write in a clear, professional, and concise style."
+            "No writing style samples are available yet. Write in a clear, professional, and concise style."
         )
 
     system_prompt = (
@@ -265,4 +257,9 @@ async def auto_collect_samples(object_id: str) -> None:
     sample_text = content[:1500]
 
     await add_style_sample(context, sample_text)
-    logger.info("Auto-collected style sample from object %s (type=%s, context=%s)", object_id, obj_type, context)
+    logger.info(
+        "Auto-collected style sample from object %s (type=%s, context=%s)",
+        object_id,
+        obj_type,
+        context,
+    )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -14,7 +14,6 @@ from src.database import get_db
 from src.models import (
     ChatRequest,
     ChatResponse,
-    ChatSource,
     CompoundedInsight,
     ConnectionResponse,
     InstantSynthesizeRequest,
@@ -24,7 +23,6 @@ from src.models import (
     NoteResponse,
     SynthesizeRequest,
     SynthesizeResponse,
-    TagResponse,
 )
 
 logger = logging.getLogger("anvaya.api.ai")
@@ -70,7 +68,7 @@ async def ai_chat(
         )
     except Exception as e:
         logger.error("Chat error: %s", e)
-        raise HTTPException(status_code=500, detail=f"AI chat failed: {e}")
+        raise HTTPException(status_code=500, detail=f"AI chat failed: {e}") from e
 
 
 @router.get("/connections/{note_id}", response_model=list[ConnectionResponse])
@@ -81,9 +79,7 @@ async def get_connections(
     """Get connections (related notes) for a given note."""
     db = await get_db()
     # Check note exists
-    note_rows = await db.execute_fetchall(
-        "SELECT id FROM notes WHERE id = ? AND deleted_at IS NULL", (note_id,)
-    )
+    note_rows = await db.execute_fetchall("SELECT id FROM notes WHERE id = ? AND deleted_at IS NULL", (note_id,))
     if not note_rows:
         raise HTTPException(status_code=404, detail="Note not found")
 
@@ -115,33 +111,55 @@ async def get_connections(
     results = []
     for r in rows:
         target_note = NoteResponse(
-            id=r["n_id"], type=r["n_type"], title=r["n_title"],
-            content=r["n_content"][:200], folder_id=r["n_folder_id"],
+            id=r["n_id"],
+            type=r["n_type"],
+            title=r["n_title"],
+            content=r["n_content"][:200],
+            folder_id=r["n_folder_id"],
             is_favorite=bool(r["n_is_favorite"]),
-            created_at=r["n_created_at"], updated_at=r["n_updated_at"],
-            deleted_at=r["n_deleted_at"], tags=[],
+            created_at=r["n_created_at"],
+            updated_at=r["n_updated_at"],
+            deleted_at=r["n_deleted_at"],
+            tags=[],
         )
-        results.append(ConnectionResponse(
-            id=r["id"], source_note_id=r["source_note_id"],
-            target_note_id=r["target_note_id"], type=r["type"],
-            strength=r["strength"], explanation=r["explanation"],
-            created_at=r["created_at"], target_note=target_note,
-        ))
+        results.append(
+            ConnectionResponse(
+                id=r["id"],
+                source_note_id=r["source_note_id"],
+                target_note_id=r["target_note_id"],
+                type=r["type"],
+                strength=r["strength"],
+                explanation=r["explanation"],
+                created_at=r["created_at"],
+                target_note=target_note,
+            )
+        )
 
     for r in reverse_rows:
         target_note = NoteResponse(
-            id=r["n_id"], type=r["n_type"], title=r["n_title"],
-            content=r["n_content"][:200], folder_id=r["n_folder_id"],
+            id=r["n_id"],
+            type=r["n_type"],
+            title=r["n_title"],
+            content=r["n_content"][:200],
+            folder_id=r["n_folder_id"],
             is_favorite=bool(r["n_is_favorite"]),
-            created_at=r["n_created_at"], updated_at=r["n_updated_at"],
-            deleted_at=r["n_deleted_at"], tags=[],
+            created_at=r["n_created_at"],
+            updated_at=r["n_updated_at"],
+            deleted_at=r["n_deleted_at"],
+            tags=[],
         )
-        results.append(ConnectionResponse(
-            id=r["id"], source_note_id=r["source_note_id"],
-            target_note_id=r["target_note_id"], type=r["type"],
-            strength=r["strength"], explanation=r["explanation"],
-            created_at=r["created_at"], target_note=target_note,
-        ))
+        results.append(
+            ConnectionResponse(
+                id=r["id"],
+                source_note_id=r["source_note_id"],
+                target_note_id=r["target_note_id"],
+                type=r["type"],
+                strength=r["strength"],
+                explanation=r["explanation"],
+                created_at=r["created_at"],
+                target_note=target_note,
+            )
+        )
 
     return results
 
@@ -177,16 +195,16 @@ async def synthesize(
                 source_ids=result["source_ids"],
             )
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
         except Exception as e:
             logger.error("Instant synthesis error: %s", e)
-            raise HTTPException(status_code=500, detail=f"Instant synthesis failed: {e}")
+            raise HTTPException(status_code=500, detail=f"Instant synthesis failed: {e}") from e
 
     # Weekly digest path
     try:
         from src.ai.synthesis import weekly_digest
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         date_from = req.date_from or (now - timedelta(days=7)).strftime("%Y-%m-%d")
         date_to = req.date_to or now.strftime("%Y-%m-%d")
 
@@ -194,7 +212,7 @@ async def synthesize(
         return SynthesizeResponse(**result)
     except Exception as e:
         logger.error("Synthesis error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Synthesis failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Synthesis failed: {e}") from e
 
 
 @router.post("/instant-synthesize", response_model=InstantSynthesizeResponse)
@@ -217,10 +235,10 @@ async def instant_synthesize(
         result = await instant_synthesis(req.object_ids, req.output_format)
         return InstantSynthesizeResponse(**result)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         logger.error("Instant synthesis error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Instant synthesis failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Instant synthesis failed: {e}") from e
 
 
 @router.post("/learning-path", response_model=LearningPathResponse)
@@ -254,4 +272,4 @@ async def learning_path(
         return LearningPathResponse(**result)
     except Exception as e:
         logger.error("Learning path error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Learning path generation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Learning path generation failed: {e}") from e

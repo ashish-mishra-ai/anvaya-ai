@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
-
 # --- Enums ---
 
-class NoteType(str, Enum):
+
+class NoteType(StrEnum):
     note = "note"
     meeting = "meeting"
     daily = "daily"
@@ -19,7 +18,7 @@ class NoteType(str, Enum):
     project = "project"
 
 
-class ObjectType(str, Enum):
+class ObjectType(StrEnum):
     note = "note"
     meeting = "meeting"
     daily = "daily"
@@ -31,26 +30,26 @@ class ObjectType(str, Enum):
     thread = "thread"
 
 
-class TriageStatus(str, Enum):
+class TriageStatus(StrEnum):
     act = "act"
     read = "read"
     file = "file"
     ignore = "ignore"
 
 
-class ActionStatus(str, Enum):
+class ActionStatus(StrEnum):
     todo = "todo"
     done = "done"
     overdue = "overdue"
 
 
-class SearchMode(str, Enum):
+class SearchMode(StrEnum):
     keyword = "keyword"
     semantic = "semantic"
     hybrid = "hybrid"
 
 
-class ThreadEntryType(str, Enum):
+class ThreadEntryType(StrEnum):
     update = "update"
     decision_point = "decision_point"
     question = "question"
@@ -58,6 +57,7 @@ class ThreadEntryType(str, Enum):
 
 
 # --- Notes ---
+
 
 class NoteCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=500)
@@ -99,6 +99,7 @@ class NoteListResponse(BaseModel):
 
 # --- Folders ---
 
+
 class FolderCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     parent_id: str | None = None
@@ -117,6 +118,7 @@ class FolderResponse(BaseModel):
 
 # --- Tags ---
 
+
 class TagCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     color: str | None = None
@@ -132,6 +134,7 @@ class TagResponse(BaseModel):
 
 
 # --- Search ---
+
 
 class SearchRequest(BaseModel):
     query: str = Field(..., min_length=1)
@@ -156,6 +159,7 @@ class SearchResponse(BaseModel):
 
 
 # --- AI ---
+
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
@@ -259,6 +263,7 @@ class LearningPathResponse(BaseModel):
 
 # --- Graph ---
 
+
 class GraphNode(BaseModel):
     id: str
     title: str
@@ -284,6 +289,7 @@ class GraphResponse(BaseModel):
 
 
 # --- Action Items ---
+
 
 class ActionItemCreate(BaseModel):
     note_id: str
@@ -312,6 +318,7 @@ class ActionItemResponse(BaseModel):
 
 # --- Stats ---
 
+
 class StatsResponse(BaseModel):
     total_notes: int
     total_connections: int
@@ -326,6 +333,7 @@ class StatsResponse(BaseModel):
 
 
 # --- Settings ---
+
 
 class SettingsUpdate(BaseModel):
     ai_provider: str | None = None
@@ -354,6 +362,7 @@ class SettingsResponse(BaseModel):
 
 # --- Auth ---
 
+
 class LoginRequest(BaseModel):
     password: str
 
@@ -365,6 +374,7 @@ class TokenResponse(BaseModel):
 
 # --- Health ---
 
+
 class HealthResponse(BaseModel):
     status: str = "ok"
     version: str = "0.2.0"
@@ -373,6 +383,7 @@ class HealthResponse(BaseModel):
 
 
 # --- Objects (typed knowledge objects) ---
+
 
 class ObjectCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=500)
@@ -421,6 +432,7 @@ class ObjectListResponse(BaseModel):
 
 # --- Thread Entries ---
 
+
 class ThreadEntryCreate(BaseModel):
     content: str = Field(..., min_length=1)
     entry_type: ThreadEntryType = ThreadEntryType.update
@@ -440,11 +452,13 @@ class ThreadEntryResponse(BaseModel):
 
 class ThreadDetailResponse(BaseModel):
     """Thread object with its entries."""
+
     object: ObjectResponse
     entries: list[ThreadEntryResponse] = Field(default_factory=list)
 
 
 # --- Transcripts ---
+
 
 class TranscriptResponse(BaseModel):
     id: str
@@ -456,6 +470,7 @@ class TranscriptResponse(BaseModel):
 
 
 # --- People (enhanced) ---
+
 
 class PersonResponse(BaseModel):
     id: str
@@ -477,6 +492,7 @@ class PersonDetailResponse(BaseModel):
 
 # --- Triage ---
 
+
 class TriageUpdate(BaseModel):
     triage_status: TriageStatus
 
@@ -489,6 +505,7 @@ class TriageResult(BaseModel):
 
 
 # --- Freshness / Decay ---
+
 
 class FreshnessReport(BaseModel):
     total_objects: int = 0

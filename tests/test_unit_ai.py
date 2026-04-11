@@ -1,17 +1,20 @@
 """Unit tests for AI modules — no LLM calls, testing logic only."""
-import pytest
-from datetime import datetime, timedelta, timezone
 
+import pytest
 
 # ── Graph RAG ──
+
 
 def test_graph_context_direct_match():
     """Direct match has hop=0 and no connection info."""
     from src.ai.graph_rag import GraphContext, build_graph_context_string
 
     ctx = GraphContext(
-        note_id="a", title="Test", content="Content here",
-        hop=0, connection_strength=1.0,
+        note_id="a",
+        title="Test",
+        content="Content here",
+        hop=0,
+        connection_strength=1.0,
     )
     result = build_graph_context_string([ctx])
     assert "(direct match)" in result
@@ -24,9 +27,15 @@ def test_graph_context_multi_hop():
 
     contexts = [
         GraphContext(note_id="a", title="Root", content="X", hop=0, connection_strength=1.0),
-        GraphContext(note_id="b", title="Child", content="Y", hop=1,
-                     connection_type="causal", connection_explanation="A caused B",
-                     connection_strength=0.5),
+        GraphContext(
+            note_id="b",
+            title="Child",
+            content="Y",
+            hop=1,
+            connection_type="causal",
+            connection_explanation="A caused B",
+            connection_strength=0.5,
+        ),
     ]
     result = build_graph_context_string(contexts)
     assert "hop 1" in result
@@ -37,23 +46,27 @@ def test_graph_context_multi_hop():
 def test_graph_context_empty():
     """Empty contexts returns fallback message."""
     from src.ai.graph_rag import build_graph_context_string
+
     assert "No relevant notes" in build_graph_context_string([])
 
 
 # ── Temporal ──
 
+
 def test_temporal_parse_in_month():
     """Parse 'in March' as full month range."""
     from src.ai.temporal import parse_temporal_expression
+
     d_from, d_to = parse_temporal_expression("What did I discuss in March?")
     assert d_from is not None
     assert d_from.endswith("-03-01")
-    assert d_to.endswith("-03-31") or d_to.endswith("-03-30")
+    assert d_to.endswith(("-03-31", "-03-30"))
 
 
 def test_temporal_parse_before():
     """Parse 'before March 15' as open-ended."""
     from src.ai.temporal import parse_temporal_expression
+
     d_from, d_to = parse_temporal_expression("Notes before March 15")
     assert d_from is None  # No start bound
     assert d_to is not None
@@ -62,6 +75,7 @@ def test_temporal_parse_before():
 def test_temporal_parse_last_month():
     """Parse 'last month' correctly."""
     from src.ai.temporal import parse_temporal_expression
+
     d_from, d_to = parse_temporal_expression("Summary from last month")
     assert d_from is not None
     assert d_to is not None
@@ -72,6 +86,7 @@ def test_temporal_parse_last_month():
 def test_temporal_no_false_positive():
     """Non-temporal queries should return None."""
     from src.ai.temporal import parse_temporal_expression
+
     for query in [
         "What is MTTR?",
         "How to deploy Kubernetes?",
@@ -79,12 +94,14 @@ def test_temporal_no_false_positive():
         "Architecture decision records",
     ]:
         d_from, d_to = parse_temporal_expression(query)
-        assert d_from is None and d_to is None, f"False positive on: {query}"
+        assert d_from is None, f"False positive d_from on: {query}"
+        assert d_to is None, f"False positive d_to on: {query}"
 
 
 def test_temporal_strip_preserves_content():
     """Stripping temporal doesn't destroy the meaningful query."""
     from src.ai.temporal import strip_temporal_from_query
+
     result = strip_temporal_from_query("meetings about kubernetes since March")
     assert "kubernetes" in result.lower()
     assert "meetings" in result.lower()
@@ -92,9 +109,11 @@ def test_temporal_strip_preserves_content():
 
 # ── Entity Extraction ──
 
+
 def test_heuristic_extract_people():
     """Heuristic extracts capitalized multi-word names as people."""
     from src.ai.entities import _heuristic_extract
+
     entities = _heuristic_extract("Report", "Alex Chen mentioned the deployment issue.")
     names = [e["name"] for e in entities if e["type"] == "person"]
     assert any("Alex Chen" in n for n in names)
@@ -103,6 +122,7 @@ def test_heuristic_extract_people():
 def test_heuristic_extract_tech():
     """Heuristic extracts technology names."""
     from src.ai.entities import _heuristic_extract
+
     entities = _heuristic_extract("Stack", "Using Kubernetes and PostgreSQL with Docker")
     tech_names = [e["name"].lower() for e in entities if e["type"] == "technology"]
     assert "kubernetes" in tech_names or "postgresql" in tech_names or "docker" in tech_names
@@ -111,6 +131,7 @@ def test_heuristic_extract_tech():
 def test_heuristic_extract_metrics():
     """Heuristic extracts metric abbreviations."""
     from src.ai.entities import _heuristic_extract
+
     entities = _heuristic_extract("Review", "MTTR was 42 min, P1 count was 3, check OKR status")
     metric_names = [e["name"] for e in entities if e["type"] == "metric"]
     assert "MTTR" in metric_names
@@ -119,6 +140,7 @@ def test_heuristic_extract_metrics():
 def test_heuristic_dedup():
     """Heuristic doesn't return duplicate entities."""
     from src.ai.entities import _heuristic_extract
+
     entities = _heuristic_extract("Test", "Kubernetes Kubernetes Kubernetes")
     names = [e["name"] for e in entities]
     assert len(names) == len(set(n.lower() for n in names))
@@ -126,9 +148,11 @@ def test_heuristic_dedup():
 
 # ── Memory ──
 
+
 def test_classify_tier_types():
     """All note types get correct initial tiers."""
     from src.ai.memory import classify_tier
+
     assert classify_tier("note") == "sensory"
     assert classify_tier("idea") == "sensory"
     assert classify_tier("meeting") == "episodic"
@@ -141,6 +165,7 @@ def test_classify_tier_types():
 def test_classify_tier_favorite_override():
     """Favorites always get semantic tier."""
     from src.ai.memory import classify_tier
+
     assert classify_tier("note", is_favorite=True) == "semantic"
     assert classify_tier("idea", is_favorite=True) == "semantic"
 
@@ -148,6 +173,7 @@ def test_classify_tier_favorite_override():
 def test_tier_config_decay_rates():
     """Verify tier decay rates are set correctly."""
     from src.ai.memory import TIER_CONFIG
+
     assert TIER_CONFIG["sensory"]["decay_rate"] > 0
     assert TIER_CONFIG["episodic"]["decay_rate"] > 0
     assert TIER_CONFIG["semantic"]["decay_rate"] == 0
@@ -156,10 +182,12 @@ def test_tier_config_decay_rates():
 
 # ── Communities ──
 
+
 @pytest.mark.asyncio
 async def test_community_label_propagation(client):
     """Label propagation finds correct clusters."""
     import uuid
+
     from src.database import get_db
 
     db = await get_db()
@@ -186,6 +214,7 @@ async def test_community_label_propagation(client):
     await db.commit()
 
     from src.ai.communities import detect_communities
+
     communities = await detect_communities()
 
     assert len(communities) == 2
@@ -195,10 +224,12 @@ async def test_community_label_propagation(client):
 
 # ── Proactive Insights ──
 
+
 @pytest.mark.asyncio
 async def test_proactive_overdue_actions(client):
     """Proactive engine detects overdue action items."""
     import uuid
+
     from src.database import get_db
 
     db = await get_db()
@@ -216,6 +247,7 @@ async def test_proactive_overdue_actions(client):
     await db.commit()
 
     from src.ai.proactive import generate_insights
+
     insights = await generate_insights()
 
     overdue = [i for i in insights if i["type"] == "stale_commitment"]
@@ -229,6 +261,7 @@ async def test_proactive_orphan_notes(client):
     await client.post("/api/v1/notes", json={"title": "Lonely Orphan", "content": "All alone"})
 
     from src.ai.proactive import generate_insights
+
     insights = await generate_insights()
 
     orphans = [i for i in insights if i["type"] == "orphan_note"]

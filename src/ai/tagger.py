@@ -43,16 +43,21 @@ async def auto_tag(note_id: str) -> list[str]:
         from litellm import acompletion
 
         model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
-        kwargs = {"model": model, "messages": [
-            {
-                "role": "system",
-                "content": "You are a note tagging assistant. Suggest 1-5 concise, relevant tags for the given note. Return ONLY a JSON array of tag strings, e.g. [\"tag1\", \"tag2\"]. No explanation.",
-            },
-            {
-                "role": "user",
-                "content": f"Title: {title}\n\nContent: {content}",
-            },
-        ], "temperature": 0.3, "max_tokens": 200}
+        kwargs = {
+            "model": model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": 'You are a note tagging assistant. Suggest 1-5 concise, relevant tags for the given note. Return ONLY a JSON array of tag strings, e.g. ["tag1", "tag2"]. No explanation.',
+                },
+                {
+                    "role": "user",
+                    "content": f"Title: {title}\n\nContent: {content}",
+                },
+            ],
+            "temperature": 0.3,
+            "max_tokens": 200,
+        }
 
         if cfg.ai.provider == "ollama":
             kwargs["api_base"] = cfg.ai.api_base
@@ -82,17 +87,13 @@ async def auto_tag(note_id: str) -> list[str]:
         return []
 
     # Remove existing AI tags for this note
-    await db.execute(
-        "DELETE FROM note_tags WHERE note_id = ? AND source = 'ai'", (note_id,)
-    )
+    await db.execute("DELETE FROM note_tags WHERE note_id = ? AND source = 'ai'", (note_id,))
 
     # Create/link tags
     applied = []
     for name in tag_names:
         # Get or create tag
-        existing = await db.execute_fetchall(
-            "SELECT id FROM tags WHERE name = ?", (name,)
-        )
+        existing = await db.execute_fetchall("SELECT id FROM tags WHERE name = ?", (name,))
         if existing:
             tag_id = existing[0]["id"]
         else:

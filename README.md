@@ -2,193 +2,229 @@
 
 # 🧠 Anvaya
 
-**Your AI-Powered Second Brain**
+**The AI second brain that actually thinks.**
 
-*Open-source, self-hostable, lightweight. Your notes, thinking for you.*
+*Open-source · Self-hostable · Knowledge-graph-powered · Runs locally*
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12+-blue.svg)](https://python.org)
 [![CI](https://img.shields.io/github/actions/workflow/status/ashish-mishra-ai/anvaya-ai/ci.yml?label=CI)](https://github.com/ashish-mishra-ai/anvaya-ai/actions)
-[![codecov](https://img.shields.io/badge/coverage-80%25+-green.svg)]()
 
-[Features](#features) · [Quick Start](#quick-start) · [Documentation](#documentation) · [Contributing](#contributing)
+[How It Works](#how-it-works) · [Features](#features) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Contributing](#contributing)
 
 </div>
 
 ---
 
+## The Problem
+
+Note-taking tools store your thoughts. They don't *understand* them.
+
+You take a meeting note on Monday. Write a decision on Wednesday. Capture an idea on Friday. Three related thoughts — but they sit in separate files, disconnected forever, because *you* didn't manually link them.
+
+**Anvaya is different.** It builds a live knowledge graph from everything you write. Every note is automatically connected to related notes through semantic understanding — not keywords, not tags, not manual links. And it gets smarter over time: answers that synthesize across your notes are saved back as new knowledge, compounding your graph with every interaction.
+
+The result: a second brain that surfaces connections you'd never find, answers questions grounded in *your* thinking, and produces weekly intelligence you can act on.
+
+## How It Works
+
+Anvaya uses a six-layer intelligence architecture. Each layer builds on the one below it:
+
+```
+┌─────────────────────────────────────────────┐
+│  6. Compounding Intelligence                │ ← Answers become new indexed knowledge
+├─────────────────────────────────────────────┤
+│  5. Cognitive Memory + Spreading Activation │ ← Notes gain importance through use
+├─────────────────────────────────────────────┤
+│  4. Community Detection + Proactive Insights│ ← Clusters emerge, blind spots found
+├─────────────────────────────────────────────┤
+│  3. Temporal Awareness                      │ ← "What did I think about X last week?"
+├─────────────────────────────────────────────┤
+│  2. Entity Knowledge Graph                  │ ← People, projects, decisions extracted
+├─────────────────────────────────────────────┤
+│  1. Graph-Aware RAG                         │ ← Multi-hop traversal, not flat search
+├─────────────────────────────────────────────┤
+│  0. Semantic Embeddings + FTS5              │ ← Hybrid search foundation
+└─────────────────────────────────────────────┘
+```
+
+### What this means in practice
+
+**Graph-Aware RAG** — When you ask a question, Anvaya doesn't just find the top-5 matching notes. It traverses 2 hops through the knowledge graph from each result, pulling in *contextually related* notes that flat search would miss entirely. Cross-cutting questions ("How does our platform strategy relate to the hiring plan?") get dramatically better answers.
+
+**Entity Knowledge Graph** — Every note is scanned for people, projects, technologies, decisions, and metrics. These become first-class nodes in the graph with co-occurrence relationships. Ask "What decisions involved Sarah?" and get results across all note types.
+
+**Temporal Awareness** — Queries like "what did I decide last week", "notes since March", or "yesterday's meeting" are automatically parsed into date ranges. No date-picker UI needed.
+
+**Community Detection** — Notes naturally cluster into topic communities through their connections. Anvaya detects these clusters and generates proactive insights: blind spots (topics you haven't revisited), emerging themes, and cross-community bridges.
+
+**Cognitive Memory** — Notes exist in memory tiers (sensory → episodic → semantic → procedural) with decay rates. Frequently accessed notes get promoted. Opening one note activates connected notes through *spreading activation* — the same mechanism human memory uses.
+
+**Compounding Intelligence** — When you ask a question and the answer synthesizes across 2+ source notes via graph traversal, that answer is automatically saved as a new "insight" note — with source attribution, embeddings, graph connections, and entity extraction. Every interaction genuinely makes the knowledge graph smarter. Your 100th question benefits from the answers to your first 99.
+
 ## Screenshots
 
 <details>
-<summary>📸 Click to see all screenshots</summary>
+<summary>📸 Click to expand</summary>
 
 ### Home Dashboard
 ![Home](docs/screenshots/01-home.png)
-*14 notes, 39 auto-discovered connections, quick capture, recent activity*
 
 ### Notes
 ![Notes](docs/screenshots/02-notes.png)
-*Color-coded type badges, search, filter by type, preview cards*
 
 ### Knowledge Graph
 ![Graph](docs/screenshots/03-graph.png)
-*Force-directed graph showing semantic connections between notes. Clusters form naturally.*
 
 ### Calendar Heatmap
 ![Calendar](docs/screenshots/04-calendar.png)
-*GitHub-style contribution graph for your note-taking activity*
 
 </details>
 
-## Why Anvaya?
-
-Every second brain tool is either dumb storage or closed-source AI. Anvaya is different:
-
-- **🔒 Local-first** — your data stays on your machine
-- **🧠 AI-native** — not an afterthought, the foundation
-- **⚡ Lightweight** — <200MB RAM, starts in 3 seconds
-- **🔗 Auto-connecting** — AI discovers relationships you'd never find
-- **📊 Produces outputs** — weekly digests, action items, not just storage
-- **🆓 Open source** — Apache 2.0, forever free
-
-### vs. the Competition
-
-| Feature | Anvaya | Obsidian | Notion | Mem.ai | Reflect |
-|---------|--------|----------|--------|--------|---------|
-| AI-native | ✅ | ❌ | Partial | ✅ | ✅ |
-| Self-hostable | ✅ | N/A | ❌ | ❌ | ❌ |
-| Open source | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Auto-linking | ✅ | Manual | ❌ | ✅ | ✅ |
-| Knowledge graph | ✅ | Plugin | ❌ | ❌ | ❌ |
-| Weekly digests | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Meeting intelligence | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Local AI option | ✅ (Ollama) | ❌ | ❌ | ❌ | ❌ |
-| Free | ✅ | Freemium | Freemium | $24/mo | $10/mo |
-| Lightweight (<200MB) | ✅ | ❌ | N/A | N/A | N/A |
-
 ## Features
 
-### 📝 Smart Note-Taking
-Markdown-first editor with live preview, templates for meetings, daily journals, ideas, decisions, and projects.
+### Core
+- **📝 Smart notes** — Markdown editor with 6 note types (note, meeting, decision, idea, project, journal)
+- **🔗 Auto-linking** — Semantic connections discovered automatically on every save
+- **🕸️ Knowledge graph** — Interactive force-directed visualization with AI-generated connection explanations
+- **🔍 Hybrid search** — FTS5 keyword + ONNX semantic + reciprocal rank fusion
+- **💬 AI chat** — RAG-grounded Q&A with source citations and graph traversal
 
-### 🔗 Auto-Linking
-Every note you save is automatically connected to related notes. Not just keyword matching — *semantic* understanding. "That debugging session from last month is connected to today's architecture review."
+### Intelligence
+- **🧠 Graph-aware RAG** — 2-hop graph traversal finds context flat search misses
+- **👤 Entity extraction** — People, projects, tech, decisions, metrics as first-class graph nodes
+- **🕐 Temporal queries** — Natural language time expressions ("last week", "since March")
+- **🏘️ Community detection** — Auto-clustering with proactive insights and blind spot detection
+- **💡 Spreading activation** — Accessing a note boosts connected notes proportional to connection strength
+- **✨ Compounding intelligence** — Synthesized answers become indexed knowledge with full attribution
 
-### 🕸️ Knowledge Graph
-Beautiful interactive visualization of how all your thoughts connect. Watch your knowledge grow.
+### Productivity
+- **📋 Meeting intelligence** — Auto-extracts action items, decisions, and participants
+- **📊 Weekly digest** — AI-generated summary of themes, insights, and connections
+- **📅 Calendar heatmap** — GitHub-style activity tracking
+- **🎨 Dark theme** — Designed for focus
 
-### 🔍 Hybrid Search
-Keyword + semantic + AI search fused together. Find notes by meaning, not just words.
-
-### 💬 AI Chat
-Ask questions about your notes in natural language. Get grounded answers with source citations.
-
-### 📋 Meeting Intelligence
-Tag a note as "meeting" and Anvaya automatically extracts action items, decisions, and people.
-
-### 📊 Weekly Digest
-Every Sunday, get an AI-generated summary of your week: themes, insights, action items, connections discovered.
-
-### 📅 Calendar Heatmap
-GitHub-style contribution graph for your notes. Track your knowledge-building streaks.
+### Privacy & Performance
+- **🔒 Local-first** — runs entirely on your machine with Ollama
+- **⚡ Lightweight** — <200MB RAM, starts in 3 seconds, no PyTorch
+- **🧮 Local embeddings** — 30MB ONNX model (all-MiniLM-L6-v2), always on-device regardless of LLM choice
+- **🔌 Any LLM** — Ollama (default), OpenAI, Anthropic, AWS Bedrock via LiteLLM
 
 ## Quick Start
 
-### 🐳 All-in-One Docker (Ollama included — just run!)
+### Docker (recommended)
+
 ```bash
+# All-in-one: Anvaya + Ollama, zero config
 docker run -d -p 8080:8080 -v anvaya-data:/app/data anvaya/anvaya:allinone
-# Open http://localhost:8080
-# Ollama + llama3.2 auto-downloads on first start (~2GB model)
 ```
 
-### Docker Compose (Anvaya + Ollama as separate services)
 ```bash
+# Or with Docker Compose
 git clone https://github.com/ashish-mishra-ai/anvaya-ai.git
 cd anvaya-ai
 docker compose -f docker/docker-compose.yml up -d
-# Open http://localhost:8080
 ```
 
-### Lightweight Docker (bring your own LLM)
-```bash
-docker run -d -p 8080:8080 -v anvaya-data:/app/data anvaya/anvaya:latest
-# Works with any OpenAI-compatible API — configure in Settings
-```
+Open [http://localhost:8080](http://localhost:8080). Ollama downloads a small model (~1.4GB) on first start.
 
 ### From source
+
 ```bash
 git clone https://github.com/ashish-mishra-ai/anvaya-ai.git
 cd anvaya-ai
 pip install -e .
+cd web && npm ci && npm run build && cd ..
 uvicorn src.main:app --host 0.0.0.0 --port 8080
-# Open http://localhost:8080
 ```
 
-### Configure AI
+### LLM Configuration
 
-Anvaya works with **any** LLM provider — local or cloud:
+Anvaya defaults to **Ollama** (free, local, private). Configure in Settings or via environment:
 
-```yaml
-# config.yaml — choose your provider:
+```bash
+# Default: Ollama (local)
+ANVAYA_AI_PROVIDER=ollama
+ANVAYA_AI_MODEL=qwen3:1.7b
 
-# Option 1: Ollama (free, local, private)
-ai:
-  provider: "ollama"
-  model: "llama3.2"
-  api_base: "http://localhost:11434"
+# OpenAI
+ANVAYA_AI_PROVIDER=openai
+ANVAYA_AI_MODEL=gpt-4o-mini
+ANVAYA_AI_API_KEY=sk-...
 
-# Option 2: OpenAI
-ai:
-  provider: "openai"
-  model: "gpt-4o-mini"
-  api_key: "sk-..."
+# Anthropic
+ANVAYA_AI_PROVIDER=anthropic
+ANVAYA_AI_MODEL=claude-3-haiku
+ANVAYA_AI_API_KEY=sk-ant-...
 
-# Option 3: Anthropic
-ai:
-  provider: "anthropic"
-  model: "claude-3-haiku"
-  api_key: "sk-ant-..."
+# AWS Bedrock
+ANVAYA_AI_PROVIDER=bedrock
+ANVAYA_AI_MODEL=us.anthropic.claude-3-5-haiku-20241022-v1:0
 ```
 
-## Documentation
+## Architecture
 
-- [Product Requirements](docs/PRD.md)
-- [API Reference](docs/api.md) (coming soon)
-- [Architecture](docs/architecture.md) (coming soon)
-- [Self-Hosting Guide](docs/self-hosting.md) (coming soon)
+```
+┌─────────────┐     ┌──────────────┐     ┌───────────────┐
+│  React SPA  │────▶│  FastAPI     │────▶│  SQLite       │
+│  TypeScript │     │  25 endpoints│     │  FTS5 + vec   │
+│  Tailwind   │     │  async/await │     │  embeddings   │
+└─────────────┘     └──────┬───────┘     └───────────────┘
+                           │
+              ┌────────────┼────────────┐
+              ▼            ▼            ▼
+        ┌──────────┐ ┌──────────┐ ┌──────────┐
+        │  ONNX    │ │  LiteLLM │ │  AI      │
+        │  30MB    │ │  any LLM │ │  modules │
+        │  CPU     │ │  gateway │ │  7 layers│
+        └──────────┘ └──────────┘ └──────────┘
+```
 
-## Tech Stack
+| Component | Technology | Why |
+|-----------|-----------|-----|
+| Backend | Python 3.12 + FastAPI | Async, typed, fast |
+| Database | SQLite + FTS5 | Zero-config, embedded, full-text search built in |
+| Vector search | ONNX all-MiniLM-L6-v2 | 30MB, CPU-only, no PyTorch dependency |
+| LLM gateway | LiteLLM | One interface to any provider |
+| Frontend | React 19 + TypeScript + Tailwind CSS v4 | Modern, fast, dark theme |
+| Build | Vite | Sub-second HMR |
 
-| Component | Technology |
-|-----------|------------|
-| Backend | Python 3.12, FastAPI |
-| Database | SQLite (with FTS5 + vector search) |
-| AI Gateway | LiteLLM (any LLM provider) |
-| Embeddings | ONNX Runtime (30MB, CPU-only) or external API |
-| Frontend | React, TypeScript, Tailwind CSS, Vite |
+**Total install size**: <100MB (excluding LLM model)
+**Memory usage**: <200MB idle
+**Startup time**: ~3 seconds
+
+## CI/CD & Security
+
+Every commit runs through a 12-job pipeline:
+
+- **Code quality**: ruff lint + format, mypy type checking
+- **Security scanning**: Bandit SAST, Semgrep, CodeQL, gitleaks secret scanning
+- **Supply chain**: pip-audit, npm audit, license compliance check
+- **Tests**: pytest with coverage reporting
+- **Container**: Docker build + Trivy vulnerability scan
+- **Artifacts**: CycloneDX SBOM, security reports
+
+All 73 GitHub Actions are **pinned to commit SHAs** (not mutable tags). Container images are **signed with cosign/Sigstore**.
 
 ## Contributing
 
-We love contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Contributions welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
 - 🐛 [Report a bug](https://github.com/ashish-mishra-ai/anvaya-ai/issues/new?template=bug_report.yml)
 - 💡 [Request a feature](https://github.com/ashish-mishra-ai/anvaya-ai/issues/new?template=feature_request.yml)
-- 📖 [Improve docs](https://github.com/ashish-mishra-ai/anvaya-ai/issues?q=label%3Adocumentation)
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) for our security policy and how to report vulnerabilities.
+See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
 
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE)
+[Apache 2.0](LICENSE)
 
 ---
 
 <div align="center">
 
-**Anvaya** — because your thoughts deserve better than a folder full of forgotten files.
-
-[⬆ Back to top](#-anvaya)
+**Anvaya** (अन्वय) — Sanskrit for *connection, logical sequence, tracing back*.
 
 </div>

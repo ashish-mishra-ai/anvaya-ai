@@ -1,10 +1,12 @@
 """Tests for Cognitive Memory (Iteration 5)."""
+
 import pytest
 
 
 def test_classify_tier():
     """Tier classification based on note type."""
     from src.ai.memory import classify_tier
+
     assert classify_tier("note") == "sensory"
     assert classify_tier("idea") == "sensory"
     assert classify_tier("meeting") == "episodic"
@@ -26,15 +28,30 @@ async def test_memory_stats_empty(client):
 async def test_memory_initialize(client):
     """Initialize assigns tiers to unassigned notes."""
     # Create notes
-    await client.post("/api/v1/notes", json={
-        "title": "Quick Idea", "content": "Something", "type": "idea",
-    })
-    await client.post("/api/v1/notes", json={
-        "title": "Team Meeting", "content": "Discussed roadmap", "type": "meeting",
-    })
-    await client.post("/api/v1/notes", json={
-        "title": "ADR: Use PostgreSQL", "content": "Decision record", "type": "decision",
-    })
+    await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Quick Idea",
+            "content": "Something",
+            "type": "idea",
+        },
+    )
+    await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Team Meeting",
+            "content": "Discussed roadmap",
+            "type": "meeting",
+        },
+    )
+    await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "ADR: Use PostgreSQL",
+            "content": "Decision record",
+            "type": "decision",
+        },
+    )
 
     resp = await client.post("/api/v1/memory/initialize")
     assert resp.status_code == 200
@@ -50,9 +67,14 @@ async def test_memory_initialize(client):
 @pytest.mark.asyncio
 async def test_record_access(client):
     """Accessing a note increments counter and boosts activation."""
-    resp = await client.post("/api/v1/notes", json={
-        "title": "Accessed Note", "content": "Test", "type": "note",
-    })
+    resp = await client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Accessed Note",
+            "content": "Test",
+            "type": "note",
+        },
+    )
     note_id = resp.json()["id"]
 
     # Access the note 3 times
@@ -62,6 +84,7 @@ async def test_record_access(client):
 
     # Give tasks a moment to complete
     import asyncio
+
     await asyncio.sleep(0.5)
 
     # Check activation boosted

@@ -6,7 +6,7 @@ import json
 import logging
 import re
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from src.config import get_config
 from src.database import get_db
@@ -14,24 +14,148 @@ from src.database import get_db
 logger = logging.getLogger("anvaya.ai.blind_spots")
 
 # Common stop words to filter out of keyword analysis
-_STOP_WORDS = frozenset({
-    "the", "a", "an", "and", "or", "but", "in", "on", "at", "to", "for",
-    "of", "with", "by", "from", "up", "about", "into", "through", "during",
-    "before", "after", "above", "below", "between", "out", "off", "over",
-    "under", "again", "further", "then", "once", "here", "there", "when",
-    "where", "why", "how", "all", "both", "each", "few", "more", "most",
-    "other", "some", "such", "no", "nor", "not", "only", "own", "same",
-    "so", "than", "too", "very", "can", "will", "just", "don", "should",
-    "now", "also", "that", "this", "these", "those", "been", "being",
-    "have", "has", "had", "having", "do", "does", "did", "doing", "would",
-    "could", "might", "must", "shall", "need", "dare", "ought", "used",
-    "what", "which", "who", "whom", "whose", "was", "were", "are", "is",
-    "its", "it", "them", "they", "their", "we", "our", "you", "your",
-    "he", "she", "his", "her", "him", "my", "me", "i", "us",
-    "note", "notes", "meeting", "meetings", "today", "tomorrow", "yesterday",
-    "week", "month", "year", "time", "thing", "things", "way", "make",
-    "like", "get", "new", "one", "two", "first", "last", "well",
-})
+_STOP_WORDS = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "but",
+        "in",
+        "on",
+        "at",
+        "to",
+        "for",
+        "of",
+        "with",
+        "by",
+        "from",
+        "up",
+        "about",
+        "into",
+        "through",
+        "during",
+        "before",
+        "after",
+        "above",
+        "below",
+        "between",
+        "out",
+        "off",
+        "over",
+        "under",
+        "again",
+        "further",
+        "then",
+        "once",
+        "here",
+        "there",
+        "when",
+        "where",
+        "why",
+        "how",
+        "all",
+        "both",
+        "each",
+        "few",
+        "more",
+        "most",
+        "other",
+        "some",
+        "such",
+        "no",
+        "nor",
+        "not",
+        "only",
+        "own",
+        "same",
+        "so",
+        "than",
+        "too",
+        "very",
+        "can",
+        "will",
+        "just",
+        "don",
+        "should",
+        "now",
+        "also",
+        "that",
+        "this",
+        "these",
+        "those",
+        "been",
+        "being",
+        "have",
+        "has",
+        "had",
+        "having",
+        "do",
+        "does",
+        "did",
+        "doing",
+        "would",
+        "could",
+        "might",
+        "must",
+        "shall",
+        "need",
+        "dare",
+        "ought",
+        "used",
+        "what",
+        "which",
+        "who",
+        "whom",
+        "whose",
+        "was",
+        "were",
+        "are",
+        "is",
+        "its",
+        "it",
+        "them",
+        "they",
+        "their",
+        "we",
+        "our",
+        "you",
+        "your",
+        "he",
+        "she",
+        "his",
+        "her",
+        "him",
+        "my",
+        "me",
+        "i",
+        "us",
+        "note",
+        "notes",
+        "meeting",
+        "meetings",
+        "today",
+        "tomorrow",
+        "yesterday",
+        "week",
+        "month",
+        "year",
+        "time",
+        "thing",
+        "things",
+        "way",
+        "make",
+        "like",
+        "get",
+        "new",
+        "one",
+        "two",
+        "first",
+        "last",
+        "well",
+    }
+)
 
 # Minimum word length to consider
 _MIN_WORD_LEN = 4
@@ -43,10 +167,7 @@ def _extract_keywords(text: str) -> list[str]:
         return []
     # Lowercase and extract word tokens
     words = re.findall(r"[a-z][a-z0-9_-]+", text.lower())
-    return [
-        w for w in words
-        if len(w) >= _MIN_WORD_LEN and w not in _STOP_WORDS
-    ]
+    return [w for w in words if len(w) >= _MIN_WORD_LEN and w not in _STOP_WORDS]
 
 
 async def detect_blind_spots() -> list[dict]:
@@ -66,7 +187,7 @@ async def detect_blind_spots() -> list[dict]:
     """
     cfg = get_config()
     db = await get_db()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     thirty_days_ago = (now - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
 
     # ---------- 1. Gather tag frequency ----------
@@ -136,19 +257,11 @@ async def detect_blind_spots() -> list[dict]:
         all_topics[kw] += cnt
 
     # Filter to topics mentioned 5+ times
-    frequent_topics = {
-        topic: count
-        for topic, count in all_topics.items()
-        if count >= 5
-    }
+    frequent_topics = {topic: count for topic, count in all_topics.items() if count >= 5}
 
     if not frequent_topics:
         # Lower threshold if nothing found
-        frequent_topics = {
-            topic: count
-            for topic, count in all_topics.most_common(20)
-            if count >= 3
-        }
+        frequent_topics = {topic: count for topic, count in all_topics.most_common(20) if count >= 3}
 
     # ---------- 4. Check if topics have projects, actions, or threads ----------
 
@@ -170,9 +283,7 @@ async def detect_blind_spots() -> list[dict]:
 
     # Fetch action item keywords
     action_keywords = set()
-    action_rows = await db.execute_fetchall(
-        """SELECT text FROM action_items WHERE status IN ('todo', 'done')"""
-    )
+    action_rows = await db.execute_fetchall("""SELECT text FROM action_items WHERE status IN ('todo', 'done')""")
     for a in action_rows:
         action_keywords.update(_extract_keywords(a["text"]))
 
@@ -194,14 +305,16 @@ async def detect_blind_spots() -> list[dict]:
         has_thread = topic in thread_keywords
 
         if not has_project and not has_action and not has_thread:
-            blind_spots_raw.append({
-                "topic": topic,
-                "frequency": count,
-                "mentioned_in": len(keyword_to_objects.get(topic, [])),
-                "has_project": False,
-                "has_action": False,
-                "has_thread": False,
-            })
+            blind_spots_raw.append(
+                {
+                    "topic": topic,
+                    "frequency": count,
+                    "mentioned_in": len(keyword_to_objects.get(topic, [])),
+                    "has_project": False,
+                    "has_action": False,
+                    "has_thread": False,
+                }
+            )
 
     # Limit to top 20 blind spots
     blind_spots_raw = blind_spots_raw[:20]
@@ -219,12 +332,14 @@ async def detect_blind_spots() -> list[dict]:
         (thirty_days_ago,),
     )
     for g in goal_rows:
-        stale_goals.append({
-            "id": g["id"],
-            "title": g["title"],
-            "type": g["type"],
-            "last_updated": g["updated_at"],
-        })
+        stale_goals.append(
+            {
+                "id": g["id"],
+                "title": g["title"],
+                "type": g["type"],
+                "last_updated": g["updated_at"],
+            }
+        )
 
     # Also check notes
     stale_goal_notes = await db.execute_fetchall(
@@ -237,33 +352,39 @@ async def detect_blind_spots() -> list[dict]:
         (thirty_days_ago,),
     )
     for g in stale_goal_notes:
-        stale_goals.append({
-            "id": g["id"],
-            "title": g["title"],
-            "type": g["type"],
-            "last_updated": g["updated_at"],
-        })
+        stale_goals.append(
+            {
+                "id": g["id"],
+                "title": g["title"],
+                "type": g["type"],
+                "last_updated": g["updated_at"],
+            }
+        )
 
     # ---------- 7. Synthesize with LLM ----------
 
     if not blind_spots_raw and not stale_goals:
-        return [{
-            "topic": "No blind spots detected",
-            "frequency": 0,
-            "recommendation": "Your knowledge base appears well-organized. All frequently mentioned topics have associated projects, actions, or threads.",
-            "type": "info",
-        }]
+        return [
+            {
+                "topic": "No blind spots detected",
+                "frequency": 0,
+                "recommendation": "Your knowledge base appears well-organized. All frequently mentioned topics have associated projects, actions, or threads.",
+                "type": "info",
+            }
+        ]
 
     sections = []
     if blind_spots_raw:
         sections.append("## Frequently Mentioned But Un-Actioned Topics")
         for bs in blind_spots_raw:
-            sections.append(f"- **{bs['topic']}**: mentioned {bs['frequency']} times across {bs['mentioned_in']} objects, but has no project, action item, or thinking thread")
+            sections.append(
+                f"- **{bs['topic']}**: mentioned {bs['frequency']} times across {bs['mentioned_in']} objects, but has no project, action item, or thinking thread"
+            )
 
     if stale_goals:
         sections.append("\n## Stale Goals/Projects (not updated in 30+ days)")
         for g in stale_goals:
-            sections.append(f"- [{g['type']}] \"{g['title']}\" — last updated {g['last_updated']}")
+            sections.append(f'- [{g["type"]}] "{g["title"]}" — last updated {g["last_updated"]}')
 
     context = "\n".join(sections)
 
@@ -296,7 +417,10 @@ Be practical and specific. Don't recommend things for trivially common words."""
             response = await acompletion(
                 model=model,
                 messages=[
-                    {"role": "system", "content": "You are Anvaya, a knowledge assistant. Respond only with valid JSON arrays."},
+                    {
+                        "role": "system",
+                        "content": "You are Anvaya, a knowledge assistant. Respond only with valid JSON arrays.",
+                    },
                     {"role": "user", "content": prompt},
                 ],
                 api_base=cfg.ai.api_base,
@@ -308,7 +432,10 @@ Be practical and specific. Don't recommend things for trivially common words."""
             response = await acompletion(
                 model=model,
                 messages=[
-                    {"role": "system", "content": "You are Anvaya, a knowledge assistant. Respond only with valid JSON arrays."},
+                    {
+                        "role": "system",
+                        "content": "You are Anvaya, a knowledge assistant. Respond only with valid JSON arrays.",
+                    },
                     {"role": "user", "content": prompt},
                 ],
                 api_key=cfg.ai.api_key,
@@ -321,7 +448,7 @@ Be practical and specific. Don't recommend things for trivially common words."""
         # Handle markdown code blocks
         if answer_text.startswith("```"):
             lines = answer_text.split("\n")
-            answer_text = "\n".join(l for l in lines if not l.startswith("```"))
+            answer_text = "\n".join(line for line in lines if not line.startswith("```"))
 
         parsed = json.loads(answer_text)
         if isinstance(parsed, list):
@@ -341,31 +468,41 @@ Be practical and specific. Don't recommend things for trivially common words."""
 
     for bs in blind_spots_raw:
         llm_rec = rec_by_topic.get(bs["topic"], {})
-        result.append({
-            "topic": bs["topic"],
-            "type": "blind_spot",
-            "frequency": bs["frequency"],
-            "mentioned_in_count": bs["mentioned_in"],
-            "has_project": bs["has_project"],
-            "has_action": bs["has_action"],
-            "has_thread": bs["has_thread"],
-            "why_it_matters": llm_rec.get("why_it_matters", ""),
-            "recommendation": llm_rec.get("recommendation", f"Consider creating a project or thread to explore '{bs['topic']}' further."),
-            "priority": llm_rec.get("priority", "medium"),
-        })
+        result.append(
+            {
+                "topic": bs["topic"],
+                "type": "blind_spot",
+                "frequency": bs["frequency"],
+                "mentioned_in_count": bs["mentioned_in"],
+                "has_project": bs["has_project"],
+                "has_action": bs["has_action"],
+                "has_thread": bs["has_thread"],
+                "why_it_matters": llm_rec.get("why_it_matters", ""),
+                "recommendation": llm_rec.get(
+                    "recommendation",
+                    f"Consider creating a project or thread to explore '{bs['topic']}' further.",
+                ),
+                "priority": llm_rec.get("priority", "medium"),
+            }
+        )
 
     for g in stale_goals:
         llm_rec = rec_by_topic.get(g["title"].lower(), {})
-        result.append({
-            "topic": g["title"],
-            "type": "stale_goal",
-            "object_id": g["id"],
-            "object_type": g["type"],
-            "last_updated": g["last_updated"],
-            "why_it_matters": llm_rec.get("why_it_matters", ""),
-            "recommendation": llm_rec.get("recommendation", f"Review and update '{g['title']}' — it hasn't been touched in over 30 days."),
-            "priority": llm_rec.get("priority", "medium"),
-        })
+        result.append(
+            {
+                "topic": g["title"],
+                "type": "stale_goal",
+                "object_id": g["id"],
+                "object_type": g["type"],
+                "last_updated": g["last_updated"],
+                "why_it_matters": llm_rec.get("why_it_matters", ""),
+                "recommendation": llm_rec.get(
+                    "recommendation",
+                    f"Review and update '{g['title']}' — it hasn't been touched in over 30 days.",
+                ),
+                "priority": llm_rec.get("priority", "medium"),
+            }
+        )
 
     logger.info(
         "Blind spot detection complete: %d blind spots, %d stale goals",

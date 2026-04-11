@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -59,10 +59,15 @@ async def extract_meeting_data(note_id: str) -> dict:
         from litellm import acompletion
 
         model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
-        kwargs = {"model": model, "messages": [
-            {"role": "system", "content": EXTRACTION_PROMPT},
-            {"role": "user", "content": f"Meeting: {title}\n\n{content}"},
-        ], "temperature": 0.2, "max_tokens": 1000}
+        kwargs = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": EXTRACTION_PROMPT},
+                {"role": "user", "content": f"Meeting: {title}\n\n{content}"},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 1000,
+        }
 
         if cfg.ai.provider == "ollama":
             kwargs["api_base"] = cfg.ai.api_base
@@ -84,7 +89,7 @@ async def extract_meeting_data(note_id: str) -> dict:
         logger.warning("Meeting extraction LLM call failed for note %s: %s", note_id, e)
         return {"status": "llm_error", "error": str(e)}
 
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     action_count = 0
     people_count = 0
 
@@ -105,9 +110,7 @@ async def extract_meeting_data(note_id: str) -> dict:
         if not person.get("name"):
             continue
         # Check if person already exists
-        existing = await db.execute_fetchall(
-            "SELECT id FROM people WHERE name = ?", (person["name"],)
-        )
+        existing = await db.execute_fetchall("SELECT id FROM people WHERE name = ?", (person["name"],))
         if existing:
             person_id = existing[0]["id"]
         else:
@@ -127,7 +130,9 @@ async def extract_meeting_data(note_id: str) -> dict:
     await db.commit()
     logger.info(
         "Meeting extraction for note %s: %d actions, %d people",
-        note_id, action_count, people_count,
+        note_id,
+        action_count,
+        people_count,
     )
 
     return {

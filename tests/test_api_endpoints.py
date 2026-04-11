@@ -1,8 +1,9 @@
 """API tests for Search, Graph, Stats, Settings, Actions."""
+
 import pytest
 
-
 # ── Search API ──
+
 
 @pytest.mark.asyncio
 async def test_search_hybrid(client):
@@ -54,6 +55,7 @@ async def test_search_temporal_auto_detect(client):
 
 # ── Graph API ──
 
+
 @pytest.mark.asyncio
 async def test_graph_empty(client):
     """Graph returns empty with no notes."""
@@ -96,6 +98,7 @@ async def test_graph_type_filter(client):
 
 # ── Stats API ──
 
+
 @pytest.mark.asyncio
 async def test_stats(client):
     """Stats endpoint returns counts."""
@@ -108,6 +111,7 @@ async def test_stats(client):
 
 
 # ── Settings API ──
+
 
 @pytest.mark.asyncio
 async def test_get_settings(client):
@@ -127,18 +131,22 @@ async def test_update_settings(client):
 
 # ── Actions API ──
 
+
 @pytest.mark.asyncio
 async def test_create_action_item(client):
     """Create an action item linked to a note."""
     note = await client.post("/api/v1/notes", json={"title": "Meeting", "content": "Discuss deploy"})
     nid = note.json()["id"]
 
-    resp = await client.post("/api/v1/actions", json={
-        "note_id": nid,
-        "text": "Deploy new version by Friday",
-        "assignee": "Sofia",
-        "due_date": "2026-04-15",
-    })
+    resp = await client.post(
+        "/api/v1/actions",
+        json={
+            "note_id": nid,
+            "text": "Deploy new version by Friday",
+            "assignee": "Sofia",
+            "due_date": "2026-04-15",
+        },
+    )
     assert resp.status_code == 201
     data = resp.json()
     assert data["text"] == "Deploy new version by Friday"
@@ -185,6 +193,7 @@ async def test_delete_action(client):
 
 # ── Connections API ──
 
+
 @pytest.mark.asyncio
 async def test_connections_for_note(client):
     """Get connections for a specific note (empty initially)."""
@@ -197,6 +206,7 @@ async def test_connections_for_note(client):
 
 
 # ── Insights + Communities API ──
+
 
 @pytest.mark.asyncio
 async def test_insights_with_data(client):
@@ -218,6 +228,7 @@ async def test_insights_with_data(client):
 async def test_communities_with_connections(client):
     """Communities detects clusters."""
     import uuid
+
     from src.database import get_db
 
     db = await get_db()
@@ -243,6 +254,7 @@ async def test_communities_with_connections(client):
 
 # ── Memory API ──
 
+
 @pytest.mark.asyncio
 async def test_memory_full_cycle(client):
     """Full memory lifecycle: create → access → decay → check activation."""
@@ -259,6 +271,7 @@ async def test_memory_full_cycle(client):
         await client.get(f"/api/v1/notes/{nid}")
 
     import asyncio
+
     await asyncio.sleep(0.5)
 
     # Run decay
@@ -272,6 +285,7 @@ async def test_memory_full_cycle(client):
 
 
 # ── Entity API ──
+
 
 @pytest.mark.asyncio
 async def test_entity_graph_data(client):

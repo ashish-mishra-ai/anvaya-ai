@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
+from src.api.objects import _object_row_to_response
 from src.auth import get_current_user
 from src.database import get_db
 from src.models import (
@@ -14,7 +15,6 @@ from src.models import (
     TriageResult,
     TriageUpdate,
 )
-from src.api.objects import _object_row_to_response
 
 router = APIRouter(prefix="/api/v1", tags=["triage"])
 
@@ -54,13 +54,11 @@ async def set_triage_status(
 ) -> ObjectResponse:
     """Manually set triage status for an object (overrides AI)."""
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT * FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,)
-    )
+    rows = await db.execute_fetchall("SELECT * FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Object not found")
 
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     await db.execute(
         "UPDATE objects SET triage_status = ?, updated_at = ? WHERE id = ?",
         (triage.triage_status.value, now, object_id),
@@ -79,9 +77,7 @@ async def auto_triage_object(
 ) -> TriageResult:
     """Trigger AI triage for a specific object."""
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT id FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,)
-    )
+    rows = await db.execute_fetchall("SELECT id FROM objects WHERE id = ? AND deleted_at IS NULL", (object_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Object not found")
 

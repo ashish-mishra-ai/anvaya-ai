@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from src.api.objects import _object_row_to_response
 from src.auth import get_current_user
 from src.database import get_db
 from src.models import (
@@ -15,7 +16,6 @@ from src.models import (
     ThreadEntryCreate,
     ThreadEntryResponse,
 )
-from src.api.objects import _object_row_to_response
 
 router = APIRouter(prefix="/api/v1", tags=["threads"])
 
@@ -98,27 +98,26 @@ async def add_thread_entry(
         raise HTTPException(status_code=404, detail="Thread not found")
 
     entry_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     await db.execute(
         """INSERT INTO thread_entries (id, thread_id, content, entry_type, linked_object_id, version_label, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
         (
-            entry_id, thread_id, entry.content, entry.entry_type.value,
-            entry.linked_object_id, entry.version_label, now,
+            entry_id,
+            thread_id,
+            entry.content,
+            entry.entry_type.value,
+            entry.linked_object_id,
+            entry.version_label,
+            now,
         ),
     )
 
     # Update thread's updated_at to reflect new activity
-    await db.execute(
-        "UPDATE objects SET updated_at = ? WHERE id = ?", (now, thread_id)
-    )
-    await db.execute(
-        "UPDATE notes SET updated_at = ? WHERE id = ?", (now, thread_id)
-    )
+    await db.execute("UPDATE objects SET updated_at = ? WHERE id = ?", (now, thread_id))
+    await db.execute("UPDATE notes SET updated_at = ? WHERE id = ?", (now, thread_id))
     await db.commit()
 
-    row = await db.execute_fetchall(
-        "SELECT * FROM thread_entries WHERE id = ?", (entry_id,)
-    )
+    row = await db.execute_fetchall("SELECT * FROM thread_entries WHERE id = ?", (entry_id,))
     return await _entry_row_to_response(row[0])

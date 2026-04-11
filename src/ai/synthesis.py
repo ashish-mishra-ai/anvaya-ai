@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -74,7 +74,7 @@ async def weekly_digest(date_from: str, date_to: str) -> dict:
     if not rows:
         # No notes — return a simple message
         digest_id = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
         return {
             "id": digest_id,
             "title": f"Weekly Digest: {date_from} to {date_to}",
@@ -97,16 +97,13 @@ async def weekly_digest(date_from: str, date_to: str) -> dict:
     notes_summary = []
     for r in rows:
         content_preview = r["content"][:500] if r["content"] else ""
-        notes_summary.append(
-            f"- [{r['type']}] {r['title']} ({r['created_at']})\n  {content_preview}"
-        )
+        notes_summary.append(f"- [{r['type']}] {r['title']} ({r['created_at']})\n  {content_preview}")
     notes_text = "\n".join(notes_summary)
 
     actions_text = ""
     if action_rows:
         actions_text = "\n\nAction Items:\n" + "\n".join(
-            f"- [{r['status']}] {r['text']} (from: {r['note_title'] or 'unknown'})"
-            for r in action_rows
+            f"- [{r['status']}] {r['text']} (from: {r['note_title'] or 'unknown'})" for r in action_rows
         )
 
     prompt = f"""Synthesize these notes from {date_from} to {date_to} into a weekly digest.
@@ -127,10 +124,18 @@ Format with markdown headers. Be concise but insightful."""
         from litellm import acompletion
 
         model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
-        kwargs = {"model": model, "messages": [
-            {"role": "system", "content": "You are Anvaya, a personal knowledge assistant. Generate clear, useful weekly digests."},
-            {"role": "user", "content": prompt},
-        ], "temperature": 0.5, "max_tokens": 2000}
+        kwargs = {
+            "model": model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are Anvaya, a personal knowledge assistant. Generate clear, useful weekly digests.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.5,
+            "max_tokens": 2000,
+        }
 
         if cfg.ai.provider == "ollama":
             kwargs["api_base"] = cfg.ai.api_base
@@ -146,7 +151,7 @@ Format with markdown headers. Be concise but insightful."""
 
     # Store digest
     digest_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     title = f"Weekly Digest: {date_from} to {date_to}"
 
     await db.execute(
@@ -218,10 +223,7 @@ async def instant_synthesis(object_ids: list[str], output_format: str = "summary
     context_parts = []
     for obj in fetched_objects:
         content = (obj["content"] or "")[:2000]  # Limit per-object to keep prompt manageable
-        context_parts.append(
-            f"### [{obj['type']}] {obj['title']}\n"
-            f"*Created: {obj['created_at']}*\n\n{content}"
-        )
+        context_parts.append(f"### [{obj['type']}] {obj['title']}\n*Created: {obj['created_at']}*\n\n{content}")
     context_block = "\n\n---\n\n".join(context_parts)
 
     # Check if communication style samples exist for tone matching
@@ -231,10 +233,7 @@ async def instant_synthesis(object_ids: list[str], output_format: str = "summary
             "SELECT sample_text, context FROM style_samples ORDER BY created_at DESC LIMIT 3"
         )
         if style_rows:
-            examples = "\n\n".join(
-                f"[Style example — {s['context']}]: {s['sample_text'][:500]}"
-                for s in style_rows
-            )
+            examples = "\n\n".join(f"[Style example — {s['context']}]: {s['sample_text'][:500]}" for s in style_rows)
             style_instruction = (
                 "\n\nIMPORTANT: Match the user's writing style based on these examples. "
                 "Use similar tone, vocabulary, and sentence structure:\n\n"
@@ -251,11 +250,7 @@ async def instant_synthesis(object_ids: list[str], output_format: str = "summary
         f"{style_instruction}"
     )
 
-    user_prompt = (
-        f"{format_prompt}\n\n"
-        f"Source material ({len(fetched_objects)} notes/objects):\n\n"
-        f"{context_block}"
-    )
+    user_prompt = f"{format_prompt}\n\nSource material ({len(fetched_objects)} notes/objects):\n\n{context_block}"
 
     try:
         from litellm import acompletion
@@ -291,7 +286,8 @@ async def instant_synthesis(object_ids: list[str], output_format: str = "summary
 
     logger.info(
         "Generated instant synthesis (%s) from %d objects",
-        output_format, len(fetched_objects),
+        output_format,
+        len(fetched_objects),
     )
 
     return {

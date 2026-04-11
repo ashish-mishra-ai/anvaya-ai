@@ -1,4 +1,5 @@
 """Tests for Entity Knowledge Graph (Iteration 2)."""
+
 import pytest
 
 
@@ -36,7 +37,7 @@ async def test_heuristic_extraction(client):
         "Sprint Retro Discussion",
         "Sofia mentioned Kubernetes deployment issues. The MTTR was too high. "
         "Alex Chen suggested using PostgreSQL for the audit log. "
-        "Decision: switch to weekly on-call rotation."
+        "Decision: switch to weekly on-call rotation.",
     )
 
     names = [e["name"].lower() for e in entities]

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -24,7 +24,7 @@ async def detect_contradictions(object_id: str) -> list[dict]:
     """
     cfg = get_config()
     db = await get_db()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     now_str = now.strftime("%Y-%m-%d %H:%M:%S")
 
     # ---------- Fetch the source object ----------
@@ -106,20 +106,22 @@ async def detect_contradictions(object_id: str) -> list[dict]:
                 similarities = batch_cosine_similarity(query_vec, vectors)
 
                 ranked = sorted(
-                    zip(unique, similarities),
+                    zip(unique, similarities, strict=False),
                     key=lambda x: x[1],
                     reverse=True,
                 )
 
                 for r, sim in ranked[:10]:
                     if sim > 0.2:
-                        similar_objects.append({
-                            "id": r["note_id"],
-                            "title": r["title"],
-                            "type": r["type"],
-                            "content": r["content"] or "",
-                            "similarity": round(sim, 3),
-                        })
+                        similar_objects.append(
+                            {
+                                "id": r["note_id"],
+                                "title": r["title"],
+                                "type": r["type"],
+                                "content": r["content"] or "",
+                                "similarity": round(sim, 3),
+                            }
+                        )
     except Exception as e:
         logger.warning("Semantic search for contradictions failed: %s", e)
         # Fallback: use recent objects of the same type
@@ -162,13 +164,13 @@ async def detect_contradictions(object_id: str) -> list[dict]:
 
             comparison_prompt = f"""Compare these two pieces of information. Do they contradict each other?
 
-**Document A** (type: {source['type']}):
-Title: {source['title']}
-Content: {source['content'][:800]}
+**Document A** (type: {source["type"]}):
+Title: {source["title"]}
+Content: {source["content"][:800]}
 
-**Document B** (type: {target['type']}):
-Title: {target['title']}
-Content: {target['content'][:800]}
+**Document B** (type: {target["type"]}):
+Title: {target["title"]}
+Content: {target["content"][:800]}
 
 Respond in JSON format:
 {{"contradiction": true/false, "explanation": "..."}}
@@ -183,7 +185,10 @@ Only flag genuine contradictions — not mere differences in topic or perspectiv
                     response = await acompletion(
                         model=model,
                         messages=[
-                            {"role": "system", "content": "You are a precise fact-checker. Analyze texts for contradictions. Respond only with valid JSON."},
+                            {
+                                "role": "system",
+                                "content": "You are a precise fact-checker. Analyze texts for contradictions. Respond only with valid JSON.",
+                            },
                             {"role": "user", "content": comparison_prompt},
                         ],
                         api_base=cfg.ai.api_base,
@@ -195,7 +200,10 @@ Only flag genuine contradictions — not mere differences in topic or perspectiv
                     response = await acompletion(
                         model=model,
                         messages=[
-                            {"role": "system", "content": "You are a precise fact-checker. Analyze texts for contradictions. Respond only with valid JSON."},
+                            {
+                                "role": "system",
+                                "content": "You are a precise fact-checker. Analyze texts for contradictions. Respond only with valid JSON.",
+                            },
                             {"role": "user", "content": comparison_prompt},
                         ],
                         api_key=cfg.ai.api_key,
@@ -208,9 +216,7 @@ Only flag genuine contradictions — not mere differences in topic or perspectiv
                 # Parse JSON response (handle markdown code blocks)
                 if answer_text.startswith("```"):
                     lines = answer_text.split("\n")
-                    answer_text = "\n".join(
-                        l for l in lines if not l.startswith("```")
-                    )
+                    answer_text = "\n".join(line for line in lines if not line.startswith("```"))
 
                 answer = json.loads(answer_text)
 
@@ -254,7 +260,7 @@ Only flag genuine contradictions — not mere differences in topic or perspectiv
 
     except ImportError:
         logger.error("litellm not available — cannot run contradiction detection")
-        raise RuntimeError("LLM not available for contradiction detection")
+        raise RuntimeError("LLM not available for contradiction detection") from None
     except Exception as e:
         logger.error("Contradiction detection failed: %s", e)
         raise

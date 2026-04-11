@@ -1,10 +1,9 @@
 """Test fixtures for Anvaya."""
 
-import asyncio
+import contextlib
 import os
 import tempfile
 
-import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
@@ -15,7 +14,7 @@ os.environ["ANVAYA_CONFIG"] = "/dev/null"
 @pytest_asyncio.fixture
 async def client():
     """Create test client with temp database."""
-    from src.config import reset_config, get_config
+    from src.config import get_config, reset_config
     from src.database import close_db, get_db, init_db
 
     reset_config()
@@ -38,7 +37,5 @@ async def client():
         yield ac
 
     await close_db()
-    try:
+    with contextlib.suppress(OSError):
         os.unlink(tmp.name)
-    except OSError:
-        pass

@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
+logger = logging.getLogger("anvaya.api.notes")
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
@@ -26,6 +28,7 @@ router = APIRouter(prefix="/api/v1", tags=["notes"])
 
 
 # --- Helpers ---
+
 
 async def _get_note_tags(note_id: str) -> list[TagResponse]:
     """Fetch tags for a note."""
@@ -70,24 +73,18 @@ async def _sync_note_tags(note_id: str, tag_names: list[str]) -> None:
     """Sync tags for a note — create missing tags, link/unlink."""
     db = await get_db()
     # Remove existing manual tags
-    await db.execute(
-        "DELETE FROM note_tags WHERE note_id = ? AND source = 'manual'", (note_id,)
-    )
+    await db.execute("DELETE FROM note_tags WHERE note_id = ? AND source = 'manual'", (note_id,))
     for name in tag_names:
         name = name.strip()
         if not name:
             continue
         # Get or create tag
-        row = await db.execute_fetchall(
-            "SELECT id FROM tags WHERE name = ?", (name,)
-        )
+        row = await db.execute_fetchall("SELECT id FROM tags WHERE name = ?", (name,))
         if row:
             tag_id = row[0]["id"]
         else:
             tag_id = str(uuid.uuid4())
-            await db.execute(
-                "INSERT INTO tags (id, name) VALUES (?, ?)", (tag_id, name)
-            )
+            await db.execute("INSERT INTO tags (id, name) VALUES (?, ?)", (tag_id, name))
         await db.execute(
             "INSERT OR IGNORE INTO note_tags (note_id, tag_id, source) VALUES (?, ?, 'manual')",
             (note_id, tag_id),
@@ -98,10 +95,12 @@ async def _sync_note_tags(note_id: str, tag_names: list[str]) -> None:
 def _trigger_background_processing(background_tasks: BackgroundTasks, note_id: str) -> None:
     """Fire background AI processing for a note."""
     from src.ai.tasks import process_note
+
     background_tasks.add_task(process_note, note_id)
 
 
 # --- Notes CRUD ---
+
 
 @router.post("/notes", response_model=NoteResponse, status_code=201)
 async def create_note(
@@ -112,12 +111,21 @@ async def create_note(
     """Create a new note."""
     db = await get_db()
     note_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     await db.execute(
         """INSERT INTO notes (id, type, title, content, folder_id, is_favorite, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (note_id, note.type.value, note.title, note.content, note.folder_id, int(note.is_favorite), now, now),
+        (
+            note_id,
+            note.type.value,
+            note.title,
+            note.content,
+            note.folder_id,
+            int(note.is_favorite),
+            now,
+            now,
+        ),
     )
     await db.commit()
 
@@ -172,9 +180,7 @@ async def list_notes(
     where = " AND ".join(conditions)
 
     # Count
-    count_row = await db.execute_fetchall(
-        f"SELECT COUNT(*) as cnt FROM notes n WHERE {where}", params
-    )
+    count_row = await db.execute_fetchall(f"SELECT COUNT(*) as cnt FROM notes n WHERE {where}", params)
     total = count_row[0]["cnt"]
 
     # Fetch
@@ -197,15 +203,14 @@ async def get_note(
 ) -> NoteResponse:
     """Get a single note by ID."""
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (note_id,)
-    )
+    rows = await db.execute_fetchall("SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (note_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Note not found")
 
     # Record access for spreading activation
     try:
         from src.ai.memory import record_access
+
         asyncio.create_task(record_access(note_id))
     except Exception as e:
         logger.debug("record_access failed (non-critical): %s", e)
@@ -222,13 +227,11 @@ async def update_note(
 ) -> NoteResponse:
     """Update an existing note."""
     db = await get_db()
-    existing = await db.execute_fetchall(
-        "SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (note_id,)
-    )
+    existing = await db.execute_fetchall("SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (note_id,))
     if not existing:
         raise HTTPException(status_code=404, detail="Note not found")
 
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     fields = []
     params: list = []
     if update.title is not None:
@@ -251,9 +254,7 @@ async def update_note(
     params.append(now)
     params.append(note_id)
 
-    await db.execute(
-        f"UPDATE notes SET {', '.join(fields)} WHERE id = ?", params
-    )
+    await db.execute(f"UPDATE notes SET {', '.join(fields)} WHERE id = ?", params)
     await db.commit()
 
     # Sync tags
@@ -275,7 +276,7 @@ async def delete_note(
 ) -> None:
     """Soft delete a note."""
     db = await get_db()
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     result = await db.execute(
         "UPDATE notes SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
         (now, note_id),
@@ -292,13 +293,11 @@ async def toggle_favorite(
 ) -> NoteResponse:
     """Toggle favorite status for a note."""
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (note_id,)
-    )
+    rows = await db.execute_fetchall("SELECT * FROM notes WHERE id = ? AND deleted_at IS NULL", (note_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Note not found")
     new_fav = 0 if rows[0]["is_favorite"] else 1
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     await db.execute(
         "UPDATE notes SET is_favorite = ?, updated_at = ? WHERE id = ?",
         (new_fav, now, note_id),
@@ -310,6 +309,7 @@ async def toggle_favorite(
 
 # --- Folders CRUD ---
 
+
 @router.post("/folders", response_model=FolderResponse, status_code=201)
 async def create_folder(
     folder: FolderCreate,
@@ -318,15 +318,19 @@ async def create_folder(
     """Create a new folder."""
     db = await get_db()
     folder_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     await db.execute(
         "INSERT INTO folders (id, name, parent_id, icon, color, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         (folder_id, folder.name, folder.parent_id, folder.icon, folder.color, now),
     )
     await db.commit()
     return FolderResponse(
-        id=folder_id, name=folder.name, parent_id=folder.parent_id,
-        icon=folder.icon, color=folder.color, created_at=now,
+        id=folder_id,
+        name=folder.name,
+        parent_id=folder.parent_id,
+        icon=folder.icon,
+        color=folder.color,
+        created_at=now,
     )
 
 
@@ -339,8 +343,12 @@ async def list_folders(
     rows = await db.execute_fetchall("SELECT * FROM folders ORDER BY name")
     return [
         FolderResponse(
-            id=r["id"], name=r["name"], parent_id=r["parent_id"],
-            icon=r["icon"], color=r["color"], created_at=r["created_at"],
+            id=r["id"],
+            name=r["name"],
+            parent_id=r["parent_id"],
+            icon=r["icon"],
+            color=r["color"],
+            created_at=r["created_at"],
         )
         for r in rows
     ]
@@ -364,8 +372,12 @@ async def update_folder(
     rows = await db.execute_fetchall("SELECT * FROM folders WHERE id = ?", (folder_id,))
     r = rows[0]
     return FolderResponse(
-        id=r["id"], name=r["name"], parent_id=r["parent_id"],
-        icon=r["icon"], color=r["color"], created_at=r["created_at"],
+        id=r["id"],
+        name=r["name"],
+        parent_id=r["parent_id"],
+        icon=r["icon"],
+        color=r["color"],
+        created_at=r["created_at"],
     )
 
 
@@ -384,6 +396,7 @@ async def delete_folder(
 
 
 # --- Tags CRUD ---
+
 
 @router.post("/tags", response_model=TagResponse, status_code=201)
 async def create_tag(
@@ -412,10 +425,7 @@ async def list_tags(
     """List all tags."""
     db = await get_db()
     rows = await db.execute_fetchall("SELECT * FROM tags ORDER BY name")
-    return [
-        TagResponse(id=r["id"], name=r["name"], color=r["color"], is_auto=bool(r["is_auto"]))
-        for r in rows
-    ]
+    return [TagResponse(id=r["id"], name=r["name"], color=r["color"], is_auto=bool(r["is_auto"])) for r in rows]
 
 
 @router.delete("/tags/{tag_id}", status_code=204)

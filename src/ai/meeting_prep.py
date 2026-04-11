@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -27,7 +28,7 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
     """
     cfg = get_config()
     db = await get_db()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     # ---------- Fetch the meeting object ----------
 
@@ -44,10 +45,8 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
         r = meeting_rows[0]
         metadata = {}
         if r["metadata"]:
-            try:
+            with contextlib.suppress(json.JSONDecodeError, TypeError):
                 metadata = json.loads(r["metadata"]) if isinstance(r["metadata"], str) else r["metadata"]
-            except (json.JSONDecodeError, TypeError):
-                pass
         meeting = {
             "id": r["id"],
             "type": r["type"],
@@ -105,10 +104,8 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
         for m in all_meetings:
             m_metadata = {}
             if m["metadata"]:
-                try:
+                with contextlib.suppress(json.JSONDecodeError, TypeError):
                     m_metadata = json.loads(m["metadata"]) if isinstance(m["metadata"], str) else m["metadata"]
-                except (json.JSONDecodeError, TypeError):
-                    pass
             m_attendees = m_metadata.get("attendees", [])
             m_names = []
             for a in m_attendees:
@@ -120,13 +117,15 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
             # Check for overlap
             overlap = [n for n in attendee_names if n.lower() in m_names]
             if overlap:
-                previous_meetings.append({
-                    "id": m["id"],
-                    "title": m["title"],
-                    "content": (m["content"] or "")[:500],
-                    "date": m["created_at"],
-                    "shared_attendees": overlap,
-                })
+                previous_meetings.append(
+                    {
+                        "id": m["id"],
+                        "title": m["title"],
+                        "content": (m["content"] or "")[:500],
+                        "date": m["created_at"],
+                        "shared_attendees": overlap,
+                    }
+                )
     previous_meetings = previous_meetings[:10]
 
     # Also check notes table for meeting-type notes
@@ -143,13 +142,15 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
             content_lower = (m["content"] or "").lower()
             matching = [n for n in attendee_names if n.lower() in content_lower]
             if matching:
-                previous_meetings.append({
-                    "id": m["id"],
-                    "title": m["title"],
-                    "content": (m["content"] or "")[:500],
-                    "date": m["created_at"],
-                    "shared_attendees": matching,
-                })
+                previous_meetings.append(
+                    {
+                        "id": m["id"],
+                        "title": m["title"],
+                        "content": (m["content"] or "")[:500],
+                        "date": m["created_at"],
+                        "shared_attendees": matching,
+                    }
+                )
 
     # ---------- Find pending action items for attendees ----------
 
@@ -212,20 +213,22 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
                 similarities = batch_cosine_similarity(query_vec, vectors)
 
                 ranked = sorted(
-                    zip(unique, similarities),
+                    zip(unique, similarities, strict=False),
                     key=lambda x: x[1],
                     reverse=True,
                 )
 
                 for r, sim in ranked[:10]:
                     if sim > 0.25:
-                        related_items.append({
-                            "id": r["note_id"],
-                            "title": r["title"],
-                            "type": r["type"],
-                            "relevance": round(sim, 3),
-                            "excerpt": (r["content"] or "")[:300],
-                        })
+                        related_items.append(
+                            {
+                                "id": r["note_id"],
+                                "title": r["title"],
+                                "type": r["type"],
+                                "relevance": round(sim, 3),
+                                "excerpt": (r["content"] or "")[:300],
+                            }
+                        )
     except Exception as e:
         logger.warning("Semantic search for meeting prep failed: %s", e)
 
@@ -240,20 +243,20 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
                ORDER BY o.updated_at DESC LIMIT 50"""
         )
         title_lower = meeting["title"].lower()
-        title_words = set(
-            w for w in title_lower.split() if len(w) > 3
-        )
+        title_words = set(w for w in title_lower.split() if len(w) > 3)
         for t in thread_rows:
             t_title_lower = (t["title"] or "").lower()
             t_content_lower = (t["content"] or "").lower()
             matching_words = [w for w in title_words if w in t_title_lower or w in t_content_lower]
             if len(matching_words) >= 1:
-                related_threads.append({
-                    "id": t["id"],
-                    "title": t["title"],
-                    "matching_keywords": matching_words,
-                    "created_at": t["created_at"],
-                })
+                related_threads.append(
+                    {
+                        "id": t["id"],
+                        "title": t["title"],
+                        "matching_keywords": matching_words,
+                        "created_at": t["created_at"],
+                    }
+                )
         related_threads = related_threads[:5]
     except Exception as e:
         logger.warning("Thread search for meeting prep failed: %s", e)
@@ -271,7 +274,7 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
     if previous_meetings:
         sections.append(f"\n## Previous Meetings with Same People ({len(previous_meetings)})")
         for pm in previous_meetings[:5]:
-            sections.append(f"- \"{pm['title']}\" ({pm['date']}) — shared: {', '.join(pm['shared_attendees'])}")
+            sections.append(f'- "{pm["title"]}" ({pm["date"]}) — shared: {", ".join(pm["shared_attendees"])}')
             if pm["content"]:
                 sections.append(f"  {pm['content'][:200]}")
 
@@ -284,14 +287,14 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
     if related_items:
         sections.append(f"\n## Related Notes & Decisions ({len(related_items)})")
         for item in related_items[:7]:
-            sections.append(f"- [{item['type']}] \"{item['title']}\" (relevance: {item['relevance']})")
+            sections.append(f'- [{item["type"]}] "{item["title"]}" (relevance: {item["relevance"]})')
             if item["excerpt"]:
                 sections.append(f"  {item['excerpt'][:150]}")
 
     if related_threads:
         sections.append(f"\n## Related Threads ({len(related_threads)})")
         for t in related_threads:
-            sections.append(f"- \"{t['title']}\" (keywords: {', '.join(t['matching_keywords'])})")
+            sections.append(f'- "{t["title"]}" (keywords: {", ".join(t["matching_keywords"])})')
 
     context = "\n".join(sections)
 
@@ -323,7 +326,10 @@ Be concise, practical, and insightful. Use markdown formatting."""
             response = await acompletion(
                 model=model,
                 messages=[
-                    {"role": "system", "content": "You are Anvaya, a helpful personal knowledge assistant specializing in meeting preparation."},
+                    {
+                        "role": "system",
+                        "content": "You are Anvaya, a helpful personal knowledge assistant specializing in meeting preparation.",
+                    },
                     {"role": "user", "content": prompt},
                 ],
                 api_base=cfg.ai.api_base,
@@ -335,7 +341,10 @@ Be concise, practical, and insightful. Use markdown formatting."""
             response = await acompletion(
                 model=model,
                 messages=[
-                    {"role": "system", "content": "You are Anvaya, a helpful personal knowledge assistant specializing in meeting preparation."},
+                    {
+                        "role": "system",
+                        "content": "You are Anvaya, a helpful personal knowledge assistant specializing in meeting preparation.",
+                    },
                     {"role": "user", "content": prompt},
                 ],
                 api_key=cfg.ai.api_key,

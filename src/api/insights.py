@@ -63,10 +63,12 @@ async def get_communities(
         summary = ""
         if summarize:
             summary = await summarize_community(comm)
-        results.append(CommunityResponse(
-            summary=summary,
-            **comm,
-        ))
+        results.append(
+            CommunityResponse(
+                summary=summary,
+                **comm,
+            )
+        )
 
     return results
 
@@ -77,6 +79,7 @@ async def memory_stats(
 ) -> dict:
     """Get memory tier statistics."""
     from src.ai.memory import get_memory_stats
+
     return await get_memory_stats()
 
 
@@ -86,6 +89,7 @@ async def run_memory_decay(
 ) -> dict:
     """Run memory decay cycle — decays activation, promotes notes."""
     from src.ai.memory import run_decay
+
     return await run_decay()
 
 
@@ -95,6 +99,7 @@ async def initialize_memory(
 ) -> dict:
     """Initialize memory tiers for all notes."""
     from src.ai.memory import initialize_tiers
+
     return await initialize_tiers()
 
 
@@ -105,4 +110,5 @@ async def activated_notes(
 ) -> list[dict]:
     """Get notes ordered by activation level."""
     from src.ai.memory import get_activated_notes
+
     return await get_activated_notes(limit=limit)

@@ -355,16 +355,12 @@ async def init_db(db: aiosqlite.Connection) -> None:
     await db.executescript(SCHEMA_SQL)
 
     # Notes FTS — check if table exists first
-    row = await db.execute_fetchall(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='notes_fts'"
-    )
+    row = await db.execute_fetchall("SELECT name FROM sqlite_master WHERE type='table' AND name='notes_fts'")
     if not row:
         await db.executescript(FTS_SQL)
 
     # Objects FTS
-    row = await db.execute_fetchall(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='objects_fts'"
-    )
+    row = await db.execute_fetchall("SELECT name FROM sqlite_master WHERE type='table' AND name='objects_fts'")
     if not row:
         await db.executescript(OBJECTS_FTS_SQL)
 

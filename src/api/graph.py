@@ -37,9 +37,7 @@ async def get_graph(
     where = " AND ".join(conditions)
 
     # Fetch notes
-    note_rows = await db.execute_fetchall(
-        f"SELECT n.id, n.title, n.type FROM notes n WHERE {where}", params
-    )
+    note_rows = await db.execute_fetchall(f"SELECT n.id, n.title, n.type FROM notes n WHERE {where}", params)
     note_ids = {r["id"] for r in note_rows}
 
     # Fetch connection counts per note
@@ -85,7 +83,7 @@ async def get_graph(
             FROM connections c
             JOIN notes n1 ON n1.id = c.source_note_id
             JOIN notes n2 ON n2.id = c.target_note_id
-            WHERE {' AND '.join(edge_conditions)}
+            WHERE {" AND ".join(edge_conditions)}
             ORDER BY c.strength DESC""",
         edge_params,
     )

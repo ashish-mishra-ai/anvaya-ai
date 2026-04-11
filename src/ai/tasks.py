@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -51,7 +51,7 @@ async def _store_embedding(note_id: str) -> bool:
 
         # Store new embedding
         emb_id = str(uuid.uuid4())
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute(
             """INSERT INTO embeddings (id, note_id, chunk_index, vector, model, created_at)
                VALUES (?, ?, 0, ?, ?, ?)""",
@@ -77,7 +77,7 @@ async def process_note(note_id: str) -> None:
 
     # Record AI job
     job_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     await db.execute(
         """INSERT INTO ai_jobs (id, type, status, note_id, created_at)
            VALUES (?, 'process_note', 'running', ?, ?)""",
@@ -93,6 +93,7 @@ async def process_note(note_id: str) -> None:
         if embedding_ok and cfg.features.auto_link:
             try:
                 from src.ai.linker import auto_link
+
                 await auto_link(note_id)
             except Exception as e:
                 logger.warning("Auto-link failed for note %s: %s", note_id, e)
@@ -101,6 +102,7 @@ async def process_note(note_id: str) -> None:
         if cfg.features.auto_tag:
             try:
                 from src.ai.tagger import auto_tag
+
                 await auto_tag(note_id)
             except Exception as e:
                 logger.warning("Auto-tag failed for note %s: %s", note_id, e)
@@ -108,6 +110,7 @@ async def process_note(note_id: str) -> None:
         # 3.5. Entity extraction (requires LLM)
         try:
             from src.ai.entities import extract_entities
+
             await extract_entities(note_id)
         except Exception as e:
             logger.warning("Entity extraction failed for note %s: %s", note_id, e)
@@ -116,12 +119,13 @@ async def process_note(note_id: str) -> None:
         if cfg.features.meeting_intelligence:
             try:
                 from src.ai.meeting import extract_meeting_data
+
                 await extract_meeting_data(note_id)
             except Exception as e:
                 logger.warning("Meeting extraction failed for note %s: %s", note_id, e)
 
         # Mark job as completed
-        completed_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        completed_at = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute(
             "UPDATE ai_jobs SET status = 'completed', completed_at = ? WHERE id = ?",
             (completed_at, job_id),
@@ -132,7 +136,7 @@ async def process_note(note_id: str) -> None:
     except Exception as e:
         logger.error("Background processing failed for note %s: %s", note_id, e)
         try:
-            completed_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            completed_at = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
             await db.execute(
                 "UPDATE ai_jobs SET status = 'failed', result = ?, completed_at = ? WHERE id = ?",
                 (str(e), completed_at, job_id),

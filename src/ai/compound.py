@@ -10,23 +10,34 @@ Implements the "compound" step from the Graphify/Karpathy workflow:
 from __future__ import annotations
 
 import logging
-import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 logger = logging.getLogger("anvaya.ai.compound")
 
 # Minimum quality bar for compounding
-MIN_SOURCES = 2          # Must reference at least 2 source notes
+MIN_SOURCES = 2  # Must reference at least 2 source notes
 MIN_ANSWER_LENGTH = 200  # Must be substantive (not a one-liner)
-MIN_GRAPH_HOPS = 1       # Must have used graph traversal (cross-cutting insight)
+MIN_GRAPH_HOPS = 1  # Must have used graph traversal (cross-cutting insight)
 
 # Prompts that indicate synthesis (not just lookup)
 SYNTHESIS_INDICATORS = [
-    "why", "how", "relationship between", "connection between",
-    "compare", "contrast", "summarize", "implications",
-    "what changed", "pattern", "trend", "impact",
-    "correlat", "because", "led to", "caused",
+    "why",
+    "how",
+    "relationship between",
+    "connection between",
+    "compare",
+    "contrast",
+    "summarize",
+    "implications",
+    "what changed",
+    "pattern",
+    "trend",
+    "impact",
+    "correlat",
+    "because",
+    "led to",
+    "caused",
 ]
 
 
@@ -80,22 +91,22 @@ async def compound_answer(
     from src.database import get_db
 
     db = await get_db()
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S")
     note_id = str(uuid.uuid4())
 
     # Build title from question (truncate cleanly)
     title = f"Insight: {question[:80]}"
     if len(question) > 80:
-        title = title[:title.rfind(" ")] + "…" if " " in title[70:] else title[:80] + "…"
+        title = title[: title.rfind(" ")] + "…" if " " in title[70:] else title[:80] + "…"
 
     # Build content with source attribution
-    source_titles = [s.title for s in sources if hasattr(s, "title")]
-    source_ids = [s.note_id for s in sources if hasattr(s, "note_id")]
+    [s.title for s in sources if hasattr(s, "title")]
+    [s.note_id for s in sources if hasattr(s, "note_id")]
 
     content_parts = [
         f"## Question\n{question}\n",
         f"## Synthesis\n{answer}\n",
-        f"## Sources\n",
+        "## Sources\n",
     ]
     for s in sources:
         if hasattr(s, "title") and hasattr(s, "note_id"):
@@ -129,9 +140,7 @@ async def compound_answer(
         (tag_id,),
     )
     # Get the actual tag id (might already exist)
-    tag_row = await db.execute_fetchall(
-        "SELECT id FROM tags WHERE name = 'insight'", ()
-    )
+    tag_row = await db.execute_fetchall("SELECT id FROM tags WHERE name = 'insight'", ())
     if tag_row:
         await db.execute(
             "INSERT OR IGNORE INTO note_tags (note_id, tag_id, confidence, source) VALUES (?, ?, 1.0, 'compound')",
@@ -160,10 +169,11 @@ async def compound_answer(
 
     # Index embeddings asynchronously
     try:
-        from src.ai.embeddings import generate_embedding
+        from src.ai.embeddings import generate_embeddings
 
-        embedding = await generate_embedding(f"{title}\n{content[:500]}")
-        if embedding:
+        embeddings = await generate_embeddings([f"{title}\n{content[:500]}"])
+        if embeddings and len(embeddings) > 0:
+            embedding = embeddings[0]
             import struct
 
             vector_blob = struct.pack(f"{len(embedding)}f", *embedding)
@@ -181,13 +191,15 @@ async def compound_answer(
     try:
         from src.ai.entities import extract_entities
 
-        await extract_entities(note_id, content)
+        await extract_entities(note_id)
     except Exception as e:
         logger.warning("Failed to extract entities from insight: %s", e)
 
     logger.info(
         "Compounded insight: '%s' from %d sources (%d hops)",
-        title[:50], len(sources), graph_hops,
+        title[:50],
+        len(sources),
+        graph_hops,
     )
 
     return {

@@ -71,21 +71,21 @@ app.add_middleware(
 )
 
 # Include API routers
-from src.api.notes import router as notes_router
-from src.api.objects import router as objects_router
-from src.api.threads import router as threads_router
-from src.api.people import router as people_router
-from src.api.triage import router as triage_router
-from src.api.search import router as search_router
-from src.api.ai import router as ai_router
-from src.api.graph import router as graph_router
 from src.api.actions import router as actions_router
-from src.api.stats import router as stats_router
-from src.api.settings import router as settings_router
-from src.api.style import router as style_router
+from src.api.ai import router as ai_router
 from src.api.briefs import router as briefs_router
 from src.api.entities import router as entities_router
+from src.api.graph import router as graph_router
 from src.api.insights import router as insights_router
+from src.api.notes import router as notes_router
+from src.api.objects import router as objects_router
+from src.api.people import router as people_router
+from src.api.search import router as search_router
+from src.api.settings import router as settings_router
+from src.api.stats import router as stats_router
+from src.api.style import router as style_router
+from src.api.threads import router as threads_router
+from src.api.triage import router as triage_router
 
 app.include_router(notes_router)
 app.include_router(objects_router)
@@ -104,9 +104,10 @@ app.include_router(entities_router)
 app.include_router(insights_router)
 
 # Auth router (login endpoint)
-from src.auth import get_current_user, create_access_token, verify_password, hash_password
-from src.models import LoginRequest, TokenResponse
 from fastapi import HTTPException
+
+from src.auth import create_access_token, verify_password
+from src.models import LoginRequest, TokenResponse
 
 
 @app.post("/api/v1/auth/login", response_model=TokenResponse)

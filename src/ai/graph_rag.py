@@ -24,6 +24,7 @@ logger = logging.getLogger("anvaya.ai.graph_rag")
 @dataclass
 class GraphContext:
     """A note discovered via graph traversal with path info."""
+
     note_id: str
     title: str
     content: str
@@ -78,16 +79,18 @@ async def graph_expand(
         if not rows:
             continue
 
-        results.append(GraphContext(
-            note_id=rows[0]["id"],
-            title=rows[0]["title"],
-            content=rows[0]["content"] or "",
-            hop=hop,
-            connection_type=conn_type,
-            connection_explanation=conn_expl,
-            connection_strength=strength,
-            path=path,
-        ))
+        results.append(
+            GraphContext(
+                note_id=rows[0]["id"],
+                title=rows[0]["title"],
+                content=rows[0]["content"] or "",
+                hop=hop,
+                connection_type=conn_type,
+                connection_explanation=conn_expl,
+                connection_strength=strength,
+                path=path,
+            )
+        )
 
         # Don't expand beyond max_hops
         if hop >= max_hops:
@@ -113,14 +116,16 @@ async def graph_expand(
             visited.add(neighbor_id)
 
             new_path = path + [nid]
-            queue.append((
-                neighbor_id,
-                hop + 1,
-                edge["type"] or "semantic",
-                edge["explanation"] or "",
-                edge["strength"],
-                new_path,
-            ))
+            queue.append(
+                (
+                    neighbor_id,
+                    hop + 1,
+                    edge["type"] or "semantic",
+                    edge["explanation"] or "",
+                    edge["strength"],
+                    new_path,
+                )
+            )
 
     # Sort: hop 0 first, then by strength within each hop
     results.sort(key=lambda r: (r.hop, -r.connection_strength))

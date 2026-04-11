@@ -6,15 +6,14 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from src.api.objects import _object_row_to_response
 from src.auth import get_current_user
 from src.database import get_db
 from src.models import (
     ActionItemResponse,
-    ObjectResponse,
     PersonDetailResponse,
     PersonResponse,
 )
-from src.api.objects import _object_row_to_response
 
 router = APIRouter(prefix="/api/v1", tags=["people"])
 
@@ -72,9 +71,7 @@ async def get_person(
 ) -> PersonDetailResponse:
     """Get a person with linked meetings, notes, and action items."""
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT * FROM people WHERE id = ?", (person_id,)
-    )
+    rows = await db.execute_fetchall("SELECT * FROM people WHERE id = ?", (person_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Person not found")
 

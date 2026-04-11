@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from src.config import get_config
 from src.database import get_db
@@ -79,18 +79,14 @@ async def detect_communities(min_strength: float = 0.25) -> list[dict]:
         communities[label].append(node)
 
     # Filter out single-node communities
-    multi_communities = {
-        k: v for k, v in communities.items() if len(v) >= 2
-    }
+    multi_communities = {k: v for k, v in communities.items() if len(v) >= 2}
 
     if not multi_communities:
         return []
 
     # Fetch note details
     results = []
-    for i, (label, note_ids) in enumerate(sorted(
-        multi_communities.items(), key=lambda x: len(x[1]), reverse=True
-    )):
+    for i, (_label, note_ids) in enumerate(sorted(multi_communities.items(), key=lambda x: len(x[1]), reverse=True)):
         placeholders = ",".join("?" * len(note_ids))
         note_rows = await db.execute_fetchall(
             f"SELECT id, title, type FROM notes WHERE id IN ({placeholders}) AND deleted_at IS NULL",
@@ -109,15 +105,17 @@ async def detect_communities(min_strength: float = 0.25) -> list[dict]:
         )
         explanations = [e["explanation"] for e in intra_edges if e["explanation"]]
 
-        results.append({
-            "id": str(uuid.uuid4()),
-            "index": i + 1,
-            "label": f"Community {i + 1}",
-            "note_count": len(notes),
-            "notes": notes,
-            "connection_explanations": explanations[:5],
-            "detected_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
-        })
+        results.append(
+            {
+                "id": str(uuid.uuid4()),
+                "index": i + 1,
+                "label": f"Community {i + 1}",
+                "note_count": len(notes),
+                "notes": notes,
+                "connection_explanations": explanations[:5],
+                "detected_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
 
     logger.info("Detected %d communities from %d notes", len(results), len(all_nodes))
     return results
@@ -139,12 +137,12 @@ async def summarize_community(community: dict) -> str:
         note_ids,
     )
 
-    notes_text = "\n\n".join(
-        f"**{r['title']}**: {(r['content'] or '')[:500]}" for r in rows
-    )
+    notes_text = "\n\n".join(f"**{r['title']}**: {(r['content'] or '')[:500]}" for r in rows)
 
     explanations = community.get("connection_explanations", [])
-    connections_text = "\n".join(f"- {e}" for e in explanations) if explanations else "No connection explanations available."
+    connections_text = (
+        "\n".join(f"- {e}" for e in explanations) if explanations else "No connection explanations available."
+    )
 
     prompt = f"""These notes form a thematic cluster in a knowledge graph. Summarize the cluster theme in 2-3 sentences.
 
