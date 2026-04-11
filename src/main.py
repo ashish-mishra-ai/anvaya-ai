@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
 
 app = FastAPI(
     title="Anvaya",
-    version="0.3.0",
+    version="0.3.1",
     description="Your AI-Powered Second Brain",
     lifespan=lifespan,
 )
@@ -139,7 +139,7 @@ async def health() -> HealthResponse:
         db_status = "error"
     return HealthResponse(
         status="ok",
-        version="0.3.0",
+        version="0.3.1",
         database=db_status,
         embeddings=embed_status,
     )
