@@ -199,6 +199,25 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
       - run: pytest --cov=src --cov-report=xml --cov-report=term-missing
+      - name: Fix coverage paths for SonarCloud
+        if: matrix.python-version == '3.12'
+        run: |
+          # SonarCloud needs paths relative to project root (src/foo.py not just foo.py)
+          # pytest-cov generates <source>/abs/path/to/src</source> + <filename>auth.py</filename>
+          # We need <source>.</source> + <filename>src/auth.py</filename>
+          python3 -c "
+import xml.etree.ElementTree as ET, os
+tree = ET.parse('coverage.xml')
+root = tree.getroot()
+for pkg in root.findall('.//package'):
+    for cls in pkg.findall('.//class'):
+        fn = cls.get('filename', '')
+        if fn and not fn.startswith('src/'):
+            cls.set('filename', 'src/' + fn)
+for src in root.findall('.//source'):
+    src.text = '.'
+tree.write('coverage.xml', xml_declaration=True)
+"
       - uses: codecov/codecov-action@v5
         if: matrix.python-version == '3.12'
         with:
