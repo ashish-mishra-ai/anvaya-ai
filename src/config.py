@@ -98,8 +98,12 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         cfg.ai.model = env_model
     if env_key := os.environ.get("ANVAYA_AI_API_KEY"):
         cfg.ai.api_key = env_key
+    if env_base := os.environ.get("ANVAYA_AI_API_BASE"):
+        cfg.ai.api_base = env_base
     if env_pw := os.environ.get("ANVAYA_AUTH_PASSWORD"):
         cfg.auth.password = env_pw
+    if env_cors := os.environ.get("ANVAYA_CORS_ORIGINS"):
+        cfg.server.cors_origins = env_cors
     _erl = os.environ.get("ANVAYA_ENTITY_RESOLUTION_LLM", "").strip().lower()
     if _erl in ("0", "false", "no", "off"):
         cfg.features.entity_resolution_llm = False
