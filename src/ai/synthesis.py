@@ -126,7 +126,7 @@ Format with markdown headers. Be concise but insightful."""
     try:
         from litellm import acompletion
 
-        model = f"{cfg.ai.provider}/{cfg.ai.model}"
+        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {"model": model, "messages": [
             {"role": "system", "content": "You are Anvaya, a personal knowledge assistant. Generate clear, useful weekly digests."},
             {"role": "user", "content": prompt},
@@ -260,7 +260,7 @@ async def instant_synthesis(object_ids: list[str], output_format: str = "summary
     try:
         from litellm import acompletion
 
-        model = f"{cfg.ai.provider}/{cfg.ai.model}"
+        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs: dict = {
             "model": model,
             "messages": [

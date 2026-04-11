@@ -42,7 +42,7 @@ async def auto_tag(note_id: str) -> list[str]:
     try:
         from litellm import acompletion
 
-        model = f"{cfg.ai.provider}/{cfg.ai.model}"
+        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {"model": model, "messages": [
             {
                 "role": "system",

@@ -58,7 +58,7 @@ async def extract_meeting_data(note_id: str) -> dict:
     try:
         from litellm import acompletion
 
-        model = f"{cfg.ai.provider}/{cfg.ai.model}"
+        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {"model": model, "messages": [
             {"role": "system", "content": EXTRACTION_PROMPT},
             {"role": "user", "content": f"Meeting: {title}\n\n{content}"},

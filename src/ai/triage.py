@@ -57,7 +57,7 @@ async def triage_object(object_id: str) -> dict:
     try:
         from litellm import acompletion
 
-        model = f"{cfg.ai.provider}/{cfg.ai.model}"
+        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {
             "model": model,
             "messages": [

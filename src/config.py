@@ -89,6 +89,10 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         if "features" in raw:
             _merge(cfg.features, raw["features"])
     # Env overrides
+    if env_provider := os.environ.get("ANVAYA_AI_PROVIDER"):
+        cfg.ai.provider = env_provider
+    if env_model := os.environ.get("ANVAYA_AI_MODEL"):
+        cfg.ai.model = env_model
     if env_key := os.environ.get("ANVAYA_AI_API_KEY"):
         cfg.ai.api_key = env_key
     if env_pw := os.environ.get("ANVAYA_AUTH_PASSWORD"):

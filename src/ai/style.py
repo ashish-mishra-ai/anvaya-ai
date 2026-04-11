@@ -191,7 +191,7 @@ async def generate_in_style(prompt: str, context: str = "general", max_tokens: i
     try:
         from litellm import acompletion
 
-        model = f"{cfg.ai.provider}/{cfg.ai.model}"
+        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs: dict = {
             "model": model,
             "messages": [

@@ -100,7 +100,7 @@ If the context doesn't contain relevant information, say so honestly."""
     try:
         from litellm import acompletion
 
-        model = f"{cfg.ai.provider}/{cfg.ai.model}"
+        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {"model": model, "messages": messages, "temperature": 0.7, "max_tokens": 1500}
 
         if cfg.ai.provider == "ollama":
