@@ -16,7 +16,7 @@ os.environ["ANVAYA_CONFIG"] = "/dev/null"
 async def client():
     """Create test client with temp database."""
     from src.config import reset_config, get_config
-    from src.database import close_db
+    from src.database import close_db, get_db, init_db
 
     reset_config()
     cfg = get_config()
@@ -26,6 +26,10 @@ async def client():
     tmp.close()
     cfg.data.db_path = tmp.name
     cfg.auth.password = ""  # No auth for tests
+
+    # Explicitly initialize DB with full schema + migrations
+    db = await get_db()
+    await init_db(db)
 
     from src.main import app
 

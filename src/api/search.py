@@ -43,6 +43,14 @@ async def _note_to_response(row: dict) -> NoteResponse:
 
 async def keyword_search(query: str, limit: int = 20) -> list[tuple[str, float, list[str]]]:
     """Run FTS5 keyword search. Returns list of (note_id, bm25_score, highlight_snippets)."""
+    import re
+    # Sanitize for FTS5 — strip special chars that cause syntax errors
+    sanitized = re.sub(r'[^\w\s]', ' ', query).strip()
+    words = [w for w in sanitized.split() if len(w) > 1]
+    if not words:
+        return []
+    fts_query = " OR ".join(words[:10])
+
     db = await get_db()
     rows = await db.execute_fetchall(
         """SELECT n.id, bm25(notes_fts) as score,
@@ -53,7 +61,7 @@ async def keyword_search(query: str, limit: int = 20) -> list[tuple[str, float, 
            WHERE notes_fts MATCH ? AND n.deleted_at IS NULL
            ORDER BY bm25(notes_fts)
            LIMIT ?""",
-        (query, limit),
+        (fts_query, limit),
     )
     results = []
     for r in rows:

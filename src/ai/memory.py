@@ -97,7 +97,13 @@ async def run_decay() -> dict:
 
         # Calculate decay based on time since last update
         try:
-            updated = datetime.fromisoformat(row["updated_at"].replace("Z", "+00:00"))
+            updated_str = row["updated_at"] or ""
+            if updated_str:
+                updated = datetime.fromisoformat(updated_str.replace("Z", "+00:00"))
+                if updated.tzinfo is None:
+                    updated = updated.replace(tzinfo=timezone.utc)
+            else:
+                continue
         except (ValueError, AttributeError):
             continue
 
@@ -146,14 +152,19 @@ async def record_access(note_id: str) -> None:
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
     # Boost the accessed note
-    await db.execute(
-        """UPDATE notes SET
-            access_count = COALESCE(access_count, 0) + 1,
-            activation = MIN(1.0, COALESCE(activation, 0.5) + 0.2),
-            last_accessed = ?
-           WHERE id = ?""",
-        (now, note_id),
-    )
+    try:
+        await db.execute(
+            """UPDATE notes SET
+                access_count = COALESCE(access_count, 0) + 1,
+                activation = MIN(1.0, COALESCE(activation, 0.5) + 0.2),
+                last_accessed = ?
+               WHERE id = ?""",
+            (now, note_id),
+        )
+    except Exception as e:
+        # Column may not exist in old DBs
+        logger.debug("record_access update failed (column may not exist): %s", e)
+        return
 
     # Spreading activation: boost connected notes (diminished)
     neighbors = await db.execute_fetchall(

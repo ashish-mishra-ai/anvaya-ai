@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import uuid
 from datetime import datetime, timezone
 
@@ -204,10 +206,9 @@ async def get_note(
     # Record access for spreading activation
     try:
         from src.ai.memory import record_access
-        import asyncio
         asyncio.create_task(record_access(note_id))
-    except Exception:
-        pass  # Non-critical
+    except Exception as e:
+        logger.debug("record_access failed (non-critical): %s", e)
 
     return await _note_row_to_response(rows[0])
 
