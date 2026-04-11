@@ -106,6 +106,36 @@ Anvaya uses a **seven-layer intelligence architecture** inspired by cognitive sc
 
 ---
 
+## Retrieval stack (0.3)
+
+| Layer | Technology |
+|-------|------------|
+| Lexical | SQLite **FTS5** BM25 |
+| Dense | **sqlite-vec** vec0 ANN (automatic **numpy** fallback if the extension cannot load) |
+| Fusion | **Reciprocal Rank Fusion** (RRF) |
+| Re-rank | **FlashRank** cross-encoder (ONNX, local cache under `data/models/flashrank`) |
+
+Hybrid search is the default on `GET /api/v1/search`. Chat uses the same pipeline plus **CRAG-style** expansion when retrieval confidence is low.
+
+---
+
+## MCP, bridge, and observability
+
+- **Claude Desktop / IDE**: run `anvaya-mcp --transport stdio` (set `ANVAYA_CONFIG` or work from the project root so `config.yaml` resolves). For remote clients: `anvaya-mcp --transport sse --port 8765`.
+- **Telegram / Discord**: `pip install 'anvaya[bridge]'`, set `ANVAYA_BRIDGE_MODE`, bot token, and **comma-separated user IDs** (`ANVAYA_TELEGRAM_IDS` / `ANVAYA_DISCORD_IDS`). Point `ANVAYA_BRIDGE_API` at your tunnel URL. Expose the API with **[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation/)**: `cloudflared tunnel --url http://127.0.0.1:8080` (no router port forwarding).
+- **Traces**: set `ANVAYA_OBSERVABILITY=1` to append structured events to `data/observability/traces.jsonl` (import into LangSmith / Arize Phoenix / any OTLP pipeline).
+
+---
+
+## Local-first privacy guardrails
+
+- **Embeddings** run on-device (ONNX MiniLM); note text for search is never sent to a cloud embedding API unless you explicitly switch `embeddings.provider` in config.
+- **Hybrid retrieval** scores happen locally; only chat *synthesis* calls your configured LLM (Ollama, OpenAI, Bedrock, etc.).
+- **Sanitization before the LLM**: chat prompts use truncated note excerpts and graph edge explanations — not your full database. Optional bridge bots should use HTTPS tunnels and **never** disable the user-ID whitelist on production accounts.
+- **No product telemetry** in the server; observability is **opt-in** and writes only to paths you control.
+
+---
+
 ## Quick Start
 
 ### Docker (recommended)

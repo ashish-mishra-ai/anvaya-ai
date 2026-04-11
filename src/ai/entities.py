@@ -137,6 +137,12 @@ async def extract_entities(note_id: str) -> list[dict]:
                    VALUES (?, ?, ?, ?, ?, ?, 1)""",
                 (entity_id, name, normalized, etype, now, now),
             )
+            try:
+                from src.ai.entity_resolution import resolve_new_entity
+
+                entity_id = await resolve_new_entity(entity_id, name, etype, context)
+            except Exception as e:
+                logger.debug("Entity resolution skipped: %s", e)
 
         # Link entity to note
         with contextlib.suppress(Exception):

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-04-11
+
+### Added
+- **Hybrid search stack** — FTS5 BM25 + sqlite-vec (with numpy fallback) + Reciprocal Rank Fusion + FlashRank (`ms-marco-MiniLM-L-12-v2`) re-ranking on the top candidate pool
+- **MCP server** (`anvaya-mcp`) — tools: `search_graph`, `get_note_by_id`, `create_insight`, `get_related_nodes`; resource `anvaya://graph/viz`; stdio and SSE transports
+- **CRAG-style chat** — retrieval confidence estimate; low-confidence answers get a deeper graph expansion pass and an explicit uncertainty hint
+- **Entity resolution** — LLM-assisted merge for near-duplicate entities after extraction
+- **Anvaya-Bridge** (optional extras) — Telegram / Discord bots with numeric user-ID whitelist calling the HTTP API
+- **Meeting STT API** — `POST /api/v1/meeting/transcribe` when `anvaya[meeting]` (faster-whisper) is installed
+- **Local observability** — append-only JSONL at `data/observability/traces.jsonl` when `ANVAYA_OBSERVABILITY=1`
+
+### Changed
+- Search API returns optional `rrf_score`, `rerank_score`, and `retrieval_confidence` on results; chat returns `retrieval_confidence`, `low_confidence`, `crag_expanded`
+
 ## [0.2.0] - 2026-04-11
 
 ### Added

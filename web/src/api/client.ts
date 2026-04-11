@@ -121,3 +121,22 @@ export async function updateSettings(data: Partial<Settings>): Promise<Settings>
 export async function getNotesByDate(date: string): Promise<Note[]> {
   return request<Note[]>(`/api/v1/notes?date=${encodeURIComponent(date)}`);
 }
+
+/** Local STT — requires faster-whisper on the server (`pip install 'anvaya[meeting]'`). */
+export async function transcribeMeetingAudio(file: File): Promise<{
+  note_id: string;
+  title: string;
+  text_preview: string;
+}> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${BASE}/api/v1/meeting/transcribe`, {
+    method: 'POST',
+    body: form,
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(text || res.statusText);
+  }
+  return res.json();
+}

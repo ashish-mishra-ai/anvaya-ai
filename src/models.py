@@ -149,6 +149,9 @@ class SearchResult(BaseModel):
     note: NoteResponse
     score: float
     highlights: list[str] = Field(default_factory=list)
+    rrf_score: float | None = None
+    rerank_score: float | None = None
+    retrieval_confidence: float | None = None
 
 
 class SearchResponse(BaseModel):
@@ -180,6 +183,9 @@ class ChatResponse(BaseModel):
     conversation_id: str
     graph_hops: int = 0
     compounded: CompoundedInsight | None = None
+    retrieval_confidence: float | None = None
+    low_confidence: bool = False
+    crag_expanded: bool = False
 
 
 class ChatSource(BaseModel):
@@ -377,7 +383,7 @@ class TokenResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "0.2.0"
+    version: str = "0.3.0"
     database: str = "connected"
     embeddings: str = "ready"
 

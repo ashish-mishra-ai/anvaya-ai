@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Send, FileText, Sparkles } from 'lucide-react';
+import { Send, FileText, Sparkles, Mic } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ChatMessage } from '../types';
@@ -16,6 +16,8 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const [transcribing, setTranscribing] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -40,6 +42,34 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
       ]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const onAudioPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setTranscribing(true);
+    try {
+      const r = await api.transcribeMeetingAudio(file);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: `Recorded and transcribed as **${r.title}**. Preview: ${r.text_preview.slice(0, 400)}${r.text_preview.length > 400 ? '…' : ''}`,
+        },
+      ]);
+      navigate(`/notes/${r.note_id}`);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: `Transcription failed (install server extras: \`pip install anvaya[meeting]\`). ${String(err)}`,
+        },
+      ]);
+    } finally {
+      setTranscribing(false);
     }
   };
 
@@ -151,7 +181,23 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
 
       {/* Input */}
       <div className="border-t border-[#2e3144] p-4">
+        <input
+          ref={audioInputRef}
+          type="file"
+          accept="audio/*,.webm,.ogg,.wav,.mp3,.m4a"
+          className="hidden"
+          onChange={onAudioPick}
+        />
         <div className="flex items-end gap-3 bg-[#1a1d27] border border-[#2e3144] rounded-xl px-4 py-3 focus-within:border-[#6366f1]/40 transition-colors">
+          <button
+            type="button"
+            title="Upload voice note (local STT)"
+            disabled={transcribing || loading}
+            onClick={() => audioInputRef.current?.click()}
+            className="shrink-0 w-8 h-8 rounded-lg border border-[#2e3144] flex items-center justify-center text-[#8b8fa3] hover:text-[#e4e5ea] hover:border-[#6366f1]/40 disabled:opacity-30"
+          >
+            <Mic size={16} />
+          </button>
           <textarea
             ref={inputRef}
             value={input}

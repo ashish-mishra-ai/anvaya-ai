@@ -15,17 +15,14 @@ logger = logging.getLogger("anvaya.api.graph")
 router = APIRouter(prefix="/api/v1", tags=["graph"])
 
 
-@router.get("/graph", response_model=GraphResponse)
-async def get_graph(
+async def fetch_graph_data(
     folder_id: str | None = None,
     type: str | None = None,
-    min_strength: float = Query(0.0, ge=0.0, le=1.0),
-    _user: str | None = Depends(get_current_user),
+    min_strength: float = 0.0,
 ) -> GraphResponse:
-    """Get all nodes (notes) and edges (connections) for graph visualization."""
+    """Shared graph builder for API and MCP."""
     db = await get_db()
 
-    # Build note filter
     conditions = ["n.deleted_at IS NULL"]
     params: list = []
     if folder_id:
@@ -36,11 +33,9 @@ async def get_graph(
         params.append(type)
     where = " AND ".join(conditions)
 
-    # Fetch notes
     note_rows = await db.execute_fetchall(f"SELECT n.id, n.title, n.type FROM notes n WHERE {where}", params)
     note_ids = {r["id"] for r in note_rows}
 
-    # Fetch connection counts per note
     conn_counts: dict[str, int] = {}
     count_rows = await db.execute_fetchall(
         """SELECT note_id, COUNT(*) as cnt FROM (
@@ -52,7 +47,6 @@ async def get_graph(
     for r in count_rows:
         conn_counts[r["note_id"]] = r["cnt"]
 
-    # Fetch tags per note
     tag_rows = await db.execute_fetchall(
         """SELECT nt.note_id, t.name
            FROM note_tags nt JOIN tags t ON nt.tag_id = t.id"""
@@ -72,7 +66,6 @@ async def get_graph(
         for r in note_rows
     ]
 
-    # Fetch edges
     edge_conditions = ["c.strength >= ?"]
     edge_params: list = [min_strength]
 
@@ -88,7 +81,6 @@ async def get_graph(
         edge_params,
     )
 
-    # Only include edges where both nodes are in our filtered set
     edges = [
         GraphEdge(
             source=r["source_note_id"],
@@ -105,3 +97,14 @@ async def get_graph(
     ]
 
     return GraphResponse(nodes=nodes, edges=edges)
+
+
+@router.get("/graph", response_model=GraphResponse)
+async def get_graph(
+    folder_id: str | None = None,
+    type: str | None = None,
+    min_strength: float = Query(0.0, ge=0.0, le=1.0),
+    _user: str | None = Depends(get_current_user),
+) -> GraphResponse:
+    """Get all nodes (notes) and edges (connections) for graph visualization."""
+    return await fetch_graph_data(folder_id=folder_id, type=type, min_strength=min_strength)
