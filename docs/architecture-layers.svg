@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="900" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f0f23"/>
+      <stop offset="100%" stop-color="#1a1a3e"/>
+    </linearGradient>
+    <linearGradient id="layer0" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+    <linearGradient id="layer1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1e40af"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="layer2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="layer3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0891b2"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="layer4" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="layer5" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="layer6" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#f87171"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#000" flood-opacity="0.3"/>
+    </filter>
+    <filter id="glow-filter">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="900" height="520" rx="12" fill="url(#bg)"/>
+
+  <!-- Decorative grid dots -->
+  <g opacity="0.08">
+    <pattern id="dots" x="0" y="0" width="30" height="30" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="white"/>
+    </pattern>
+    <rect width="900" height="520" fill="url(#dots)"/>
+  </g>
+
+  <!-- Title -->
+  <text x="450" y="38" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0" letter-spacing="0.5">INTELLIGENCE ARCHITECTURE</text>
+  <text x="450" y="56" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8">Each layer builds on the one below — every interaction makes the system smarter</text>
+
+  <!-- Connection lines (subtle) -->
+  <g opacity="0.15" stroke="#a78bfa" stroke-width="1" stroke-dasharray="4,4">
+    <line x1="450" y1="95" x2="450" y2="480"/>
+  </g>
+
+  <!-- Layer 6 — Compounding Intelligence (top) -->
+  <g filter="url(#shadow)">
+    <rect x="80" y="75" width="740" height="52" rx="8" fill="url(#layer6)" opacity="0.9"/>
+    <rect x="80" y="75" width="740" height="52" rx="8" fill="none" stroke="#fca5a5" stroke-width="0.5" opacity="0.5"/>
+  </g>
+  <text x="100" y="97" font-family="monospace" font-size="11" fill="#fecaca" opacity="0.7">06</text>
+  <text x="130" y="97" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="white">Compounding Intelligence</text>
+  <text x="130" y="115" font-family="system-ui, sans-serif" font-size="11" fill="#fecaca">Synthesized answers auto-saved as indexed knowledge with source attribution + embeddings</text>
+  <text x="780" y="104" text-anchor="end" font-family="system-ui, sans-serif" font-size="20" fill="white" opacity="0.4">✨</text>
+
+  <!-- Layer 5 — Cognitive Memory -->
+  <g filter="url(#shadow)">
+    <rect x="80" y="137" width="740" height="52" rx="8" fill="url(#layer5)" opacity="0.9"/>
+  </g>
+  <text x="100" y="159" font-family="monospace" font-size="11" fill="#fef3c7" opacity="0.7">05</text>
+  <text x="130" y="159" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="white">Cognitive Memory + Spreading Activation</text>
+  <text x="130" y="177" font-family="system-ui, sans-serif" font-size="11" fill="#fef3c7">4 memory tiers with decay · Access one note → connected notes activate proportionally</text>
+  <text x="780" y="166" text-anchor="end" font-family="system-ui, sans-serif" font-size="20" fill="white" opacity="0.4">🧠</text>
+
+  <!-- Layer 4 — Community Detection -->
+  <g filter="url(#shadow)">
+    <rect x="80" y="199" width="740" height="52" rx="8" fill="url(#layer4)" opacity="0.9"/>
+  </g>
+  <text x="100" y="221" font-family="monospace" font-size="11" fill="#d1fae5" opacity="0.7">04</text>
+  <text x="130" y="221" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="white">Community Detection + Proactive Insights</text>
+  <text x="130" y="239" font-family="system-ui, sans-serif" font-size="11" fill="#d1fae5">Label propagation clustering · Blind spot detection · Emerging theme alerts</text>
+  <text x="780" y="228" text-anchor="end" font-family="system-ui, sans-serif" font-size="20" fill="white" opacity="0.4">🏘️</text>
+
+  <!-- Layer 3 — Temporal -->
+  <g filter="url(#shadow)">
+    <rect x="80" y="261" width="740" height="52" rx="8" fill="url(#layer3)" opacity="0.9"/>
+  </g>
+  <text x="100" y="283" font-family="monospace" font-size="11" fill="#cffafe" opacity="0.7">03</text>
+  <text x="130" y="283" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="white">Temporal Awareness</text>
+  <text x="130" y="301" font-family="system-ui, sans-serif" font-size="11" fill="#cffafe">Natural language time parsing · "last week" / "since March" / "yesterday's meeting"</text>
+  <text x="780" y="290" text-anchor="end" font-family="system-ui, sans-serif" font-size="20" fill="white" opacity="0.4">🕐</text>
+
+  <!-- Layer 2 — Entity Graph -->
+  <g filter="url(#shadow)">
+    <rect x="80" y="323" width="740" height="52" rx="8" fill="url(#layer2)" opacity="0.9"/>
+  </g>
+  <text x="100" y="345" font-family="monospace" font-size="11" fill="#ede9fe" opacity="0.7">02</text>
+  <text x="130" y="345" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="white">Entity Knowledge Graph</text>
+  <text x="130" y="363" font-family="system-ui, sans-serif" font-size="11" fill="#ede9fe">People · Projects · Technologies · Decisions · Metrics — extracted as first-class nodes</text>
+  <text x="780" y="352" text-anchor="end" font-family="system-ui, sans-serif" font-size="20" fill="white" opacity="0.4">👤</text>
+
+  <!-- Layer 1 — Graph RAG -->
+  <g filter="url(#shadow)">
+    <rect x="80" y="385" width="740" height="52" rx="8" fill="url(#layer1)" opacity="0.9"/>
+  </g>
+  <text x="100" y="407" font-family="monospace" font-size="11" fill="#dbeafe" opacity="0.7">01</text>
+  <text x="130" y="407" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="white">Graph-Aware RAG</text>
+  <text x="130" y="425" font-family="system-ui, sans-serif" font-size="11" fill="#dbeafe">2-hop graph traversal from search results · Cross-cutting context flat search misses</text>
+  <text x="780" y="414" text-anchor="end" font-family="system-ui, sans-serif" font-size="20" fill="white" opacity="0.4">🔗</text>
+
+  <!-- Layer 0 — Foundation -->
+  <g filter="url(#shadow)">
+    <rect x="80" y="447" width="740" height="52" rx="8" fill="url(#layer0)" opacity="0.9"/>
+    <rect x="80" y="447" width="740" height="52" rx="8" fill="none" stroke="#64748b" stroke-width="0.5" stroke-dasharray="4,2"/>
+  </g>
+  <text x="100" y="469" font-family="monospace" font-size="11" fill="#cbd5e1" opacity="0.7">00</text>
+  <text x="130" y="469" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#e2e8f0">Hybrid Search Foundation</text>
+  <text x="130" y="487" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8">SQLite FTS5 keyword search + ONNX semantic embeddings (30MB, CPU-only) + Reciprocal Rank Fusion</text>
+  <text x="780" y="476" text-anchor="end" font-family="system-ui, sans-serif" font-size="20" fill="white" opacity="0.3">🔍</text>
+
+  <!-- Right side: feedback arrow -->
+  <g opacity="0.25">
+    <path d="M 835 480 L 835 85 L 825 95" stroke="#f87171" stroke-width="2" fill="none" marker-end="none"/>
+    <polygon points="825,80 835,75 845,80" fill="#f87171"/>
+    <text x="848" y="285" font-family="system-ui, sans-serif" font-size="9" fill="#f87171" transform="rotate(90, 848, 285)">FEEDBACK LOOP</text>
+  </g>
+
+  <!-- Bottom annotation -->
+  <text x="450" y="514" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#64748b">Every query compounds knowledge · Every interaction strengthens connections · Zero cloud dependency</text>
+</svg>
