@@ -4,7 +4,7 @@
 # ============================================================
 
 # Stage 1: Build frontend
-FROM node:20-alpine AS frontend
+FROM node:20-alpine@sha256:f598378b5240225e6beab68fa9f356db1fb8efe55173e6d4d8153113bb8f333c AS frontend
 WORKDIR /app/web
 COPY web/package*.json ./
 RUN npm ci --ignore-scripts
@@ -12,14 +12,14 @@ COPY web/ ./
 RUN npm run build
 
 # Stage 2: Build Python deps
-FROM python:3.12-slim AS builder
+FROM python:3.12-slim@sha256:804ddf3251a60bbf9c92e73b7566c40428d54d0e79d3428194edf40da6521286 AS builder
 WORKDIR /build
 COPY pyproject.toml ./
 COPY src/ ./src/
 RUN pip install --no-cache-dir --prefix=/install .
 
 # Stage 3: Runtime
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:804ddf3251a60bbf9c92e73b7566c40428d54d0e79d3428194edf40da6521286 AS runtime
 
 RUN groupadd -r anvaya && useradd -r -g anvaya -d /app -s /bin/false anvaya
 
