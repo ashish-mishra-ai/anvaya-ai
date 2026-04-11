@@ -1,16 +1,29 @@
 import { useNavigate } from 'react-router-dom';
-import { Star } from 'lucide-react';
+import { Star, Trash2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import type { Note } from '../types';
 import TagBadge from './TagBadge';
 import { typeConfig } from './StatsCards';
+import * as api from '../api/client';
 
 interface NoteCardProps {
   note: Note;
+  onDelete?: (id: string) => void;
 }
 
-export default function NoteCard({ note }: NoteCardProps) {
+export default function NoteCard({ note, onDelete }: NoteCardProps) {
   const navigate = useNavigate();
+
+  const handleDelete = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!window.confirm(`Delete "${note.title || 'Untitled'}"?`)) return;
+    try {
+      await api.deleteNote(note.id);
+      onDelete?.(note.id);
+    } catch {
+      // silent
+    }
+  };
   const cfg = typeConfig[note.type] || typeConfig.note;
   const preview = note.content?.replace(/[#*`>\-\[\]]/g, '').slice(0, 120) || '';
 
@@ -25,6 +38,13 @@ export default function NoteCard({ note }: NoteCardProps) {
           {note.title || 'Untitled'}
         </h3>
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={handleDelete}
+            className="p-1 rounded-md opacity-0 group-hover:opacity-100 hover:bg-[#ef4444]/10 text-[#8b8fa3] hover:text-[#ef4444] transition-all"
+            title="Delete note"
+          >
+            <Trash2 size={14} />
+          </button>
           {note.is_favorite && <Star size={14} className="text-[#f59e0b] fill-[#f59e0b]" />}
           <span
             className="text-[10px] font-medium px-2 py-0.5 rounded-full"

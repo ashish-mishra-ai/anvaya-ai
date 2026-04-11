@@ -27,7 +27,7 @@ export default function NotesPage() {
   const [sort, setSort] = useState('recent');
   const navigate = useNavigate();
 
-  const { notes, loading } = useNotes({
+  const { notes, loading, reload } = useNotes({
     type: filter !== 'all' && filter !== 'favorites' ? filter : undefined,
     favorite: filter === 'favorites' ? true : undefined,
     sort,
@@ -105,7 +105,7 @@ export default function NotesPage() {
       ) : displayNotes.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {displayNotes.map((note) => (
-            <NoteCard key={note.id} note={note} />
+            <NoteCard key={note.id} note={note} onDelete={() => reload()} />
           ))}
         </div>
       ) : (
