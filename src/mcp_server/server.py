@@ -9,6 +9,8 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
 
 logger = logging.getLogger("anvaya.mcp")
 
@@ -109,13 +111,53 @@ async def graph_viz_resource() -> str:
     return g.model_dump_json(indent=2)
 
 
+def _sse_bind_guard(bind_host: str, has_bearer: bool) -> None:
+    """Refuse unauthenticated MCP SSE on all interfaces (high severity if exposed)."""
+    public = bind_host in ("0.0.0.0", "::", "[::]")
+    if public and not has_bearer and os.environ.get("ANVAYA_MCP_INSECURE_PUBLIC_BIND", "").strip() != "1":
+        raise SystemExit(
+            "MCP SSE: refusing to bind to all interfaces without ANVAYA_MCP_TOKEN. "
+            "Set ANVAYA_MCP_TOKEN (clients use Authorization: Bearer <token>), use --host 127.0.0.1, "
+            "or set ANVAYA_MCP_INSECURE_PUBLIC_BIND=1 only if you accept unauthenticated network access."
+        )
+
+
 def run_stdio() -> None:
     mcp.run(transport="stdio")
 
 
+async def _serve_sse_async() -> None:
+    import uvicorn
+
+    app = mcp.sse_app()
+    token = (os.environ.get("ANVAYA_MCP_TOKEN") or "").strip()
+    if token:
+
+        class _BearerAuth(BaseHTTPMiddleware):
+            def __init__(self, app: Any, secret: str) -> None:
+                super().__init__(app)
+                self._secret = secret
+
+            async def dispatch(self, request: Any, call_next: Any) -> Any:
+                if request.headers.get("authorization") != f"Bearer {self._secret}":
+                    return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+                return await call_next(request)
+
+        app.add_middleware(_BearerAuth, secret=token)
+
+    bind_host = os.environ.get("FASTMCP_HOST", "127.0.0.1")
+    _sse_bind_guard(bind_host, bool(token))
+    port = int(os.environ.get("FASTMCP_PORT", "8765"))
+    log_level = os.environ.get("FASTMCP_LOG_LEVEL", "info").lower()
+    config = uvicorn.Config(app, host=bind_host, port=port, log_level=log_level)
+    await uvicorn.Server(config).serve()
+
+
 def run_sse(host: str | None = None, port: int | None = None) -> None:
-    if host:
+    import anyio
+
+    if host is not None:
         os.environ["FASTMCP_HOST"] = host
-    if port:
+    if port is not None:
         os.environ["FASTMCP_PORT"] = str(port)
-    mcp.run(transport="sse")
+    anyio.run(_serve_sse_async)

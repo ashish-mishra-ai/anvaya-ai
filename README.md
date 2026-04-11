@@ -210,7 +210,7 @@ Expand for MCP and observability today. **Telegram / Discord** and **meeting rec
 | | |
 |---|---|
 | **stdio** | `anvaya-mcp --transport stdio` — set `ANVAYA_CONFIG` or run from project root so `config.yaml` resolves. |
-| **SSE** | `anvaya-mcp --transport sse --port 8765` — remote MCP clients over HTTP. |
+| **SSE** | `anvaya-mcp --transport sse --host 127.0.0.1 --port 8765` — defaults to localhost. For network exposure, set **`ANVAYA_MCP_TOKEN`** and pass **`Authorization: Bearer`** with that secret; binding to **`0.0.0.0`** without a token is blocked unless **`ANVAYA_MCP_INSECURE_PUBLIC_BIND=1`** (see [SECURITY.md](SECURITY.md)). |
 
 **Tools:** `search_graph` (hybrid pipeline), `get_note_by_id`, `get_related_nodes` (1–2 hop graph context), `create_insight` (new note + background graph processing). **Resource:** `anvaya://graph/viz` — live graph JSON for visualization clients.
 

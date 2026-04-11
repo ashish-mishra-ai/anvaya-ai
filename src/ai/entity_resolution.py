@@ -19,6 +19,8 @@ def _similarity(a: str, b: str) -> float:
 
 async def _llm_same_entity(name_a: str, name_b: str, etype: str, ctx_a: str, ctx_b: str) -> bool:
     cfg = get_config()
+    if not cfg.features.entity_resolution_llm:
+        return False
     try:
         from litellm import acompletion
 

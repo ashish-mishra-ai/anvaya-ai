@@ -20,6 +20,26 @@ from src.database import get_db
 
 logger = logging.getLogger("anvaya.api.meeting")
 
+_DEFAULT_MAX_UPLOAD = 25 * 1024 * 1024
+_READ_CHUNK = 1024 * 1024
+
+
+async def _read_upload_limited(upload: UploadFile, max_bytes: int) -> bytes:
+    """Read upload in chunks; reject bodies larger than max_bytes (DoS mitigation)."""
+    buf = bytearray()
+    while True:
+        chunk = await upload.read(_READ_CHUNK)
+        if not chunk:
+            break
+        buf.extend(chunk)
+        if len(buf) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Upload exceeds limit of {max_bytes} bytes (set ANVAYA_MEETING_MAX_UPLOAD_BYTES).",
+            )
+    return bytes(buf)
+
+
 router = APIRouter(prefix="/api/v1", tags=["meeting"])
 
 _whisper_lock = threading.Lock()
@@ -58,15 +78,19 @@ async def transcribe_audio(
     _user: str | None = Depends(get_current_user),
 ) -> dict:
     """Transcribe audio (webm/ogg/wav) using faster-whisper when installed; create a meeting note."""
+    max_bytes = int(os.environ.get("ANVAYA_MEETING_MAX_UPLOAD_BYTES", str(_DEFAULT_MAX_UPLOAD)))
+    if max_bytes < 1:
+        max_bytes = _DEFAULT_MAX_UPLOAD
+
+    raw = await _read_upload_limited(file, max_bytes)
+    if not raw:
+        raise HTTPException(status_code=400, detail="Empty upload")
+
     if importlib.util.find_spec("faster_whisper") is None:
         raise HTTPException(
             status_code=503,
             detail="Install meeting extras: pip install 'anvaya[meeting]' (faster-whisper).",
         )
-
-    raw = await file.read()
-    if not raw:
-        raise HTTPException(status_code=400, detail="Empty upload")
 
     with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as tmp:
         tmp.write(raw)

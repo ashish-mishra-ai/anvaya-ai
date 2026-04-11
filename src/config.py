@@ -48,6 +48,9 @@ class FeaturesConfig:
     meeting_intelligence: bool = True
     weekly_digest: bool = True
     digest_day: str = "sunday"
+    # When true, near-duplicate entity merges may call the configured LLM with short note snippets.
+    # Set false if you use a cloud provider and want to avoid background egress during entity extraction.
+    entity_resolution_llm: bool = True
 
 
 @dataclass
@@ -97,6 +100,9 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         cfg.ai.api_key = env_key
     if env_pw := os.environ.get("ANVAYA_AUTH_PASSWORD"):
         cfg.auth.password = env_pw
+    _erl = os.environ.get("ANVAYA_ENTITY_RESOLUTION_LLM", "").strip().lower()
+    if _erl in ("0", "false", "no", "off"):
+        cfg.features.entity_resolution_llm = False
     return cfg
 
 

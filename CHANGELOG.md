@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **MCP SSE** — optional **`ANVAYA_MCP_TOKEN`** (Bearer) on SSE; refuse binding to **`0.0.0.0`** / **`::`** without a token unless **`ANVAYA_MCP_INSECURE_PUBLIC_BIND=1`**.
+- **Entity resolution** — **`features.entity_resolution_llm`** / **`ANVAYA_ENTITY_RESOLUTION_LLM`** to disable LLM calls for dedupe (avoids background note snippets to cloud LLMs when off).
+- **Meeting transcribe** — **`ANVAYA_MEETING_MAX_UPLOAD_BYTES`** (default 25 MiB) with chunked reads.
+- **Telegram/Discord bridge** — generic user-facing errors; **`ANVAYA_BRIDGE_VERBOSE_ERRORS=1`** for raw exceptions.
+
 ### Added
 - **Docker images** — install **`anvaya[meeting]`** (faster-whisper) at build time; **ffmpeg** in the runtime image; **`HF_HOME`** / **`XDG_CACHE_HOME`** under `/app/data` so Whisper weights cache on the volume (compatible with read-only root in compose). Compose: **`anvaya` memory limit 2G** for STT headroom.
 - **Chat** — microphone recording (**MediaRecorder**), separate **paperclip** file upload, same `/api/v1/meeting/transcribe` pipeline.
