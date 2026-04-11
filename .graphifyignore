@@ -1,0 +1,22 @@
+# Build artifacts
+web/dist/
+web/node_modules/
+node_modules/
+__pycache__/
+*.pyc
+
+# Data
+data/
+*.db
+
+# Models (downloaded at runtime)
+models/
+
+# Git
+.git/
+
+# Docker
+docker/
+
+# Screenshots
+docs/screenshots/

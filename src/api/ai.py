@@ -36,6 +36,8 @@ def _ai_configured() -> bool:
     cfg = get_config()
     if cfg.ai.provider == "ollama":
         return bool(cfg.ai.api_base)
+    if cfg.ai.provider == "bedrock":
+        return True  # Uses IAM role credentials
     return bool(cfg.ai.api_key or cfg.ai.api_base)
 
 

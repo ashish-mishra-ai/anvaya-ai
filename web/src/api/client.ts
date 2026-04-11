@@ -68,10 +68,14 @@ export async function search(query: string, mode: string = 'all'): Promise<Searc
 
 // Chat
 export async function chat(messages: ChatMessage[]): Promise<ChatMessage> {
-  return request<ChatMessage>('/api/v1/ai/chat', {
+  // API expects { message: "string" }, not { messages: [...] }
+  // Send the last user message as the query
+  const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
+  const resp = await request<{ answer: string; sources?: Array<{ note_id: string; title: string; excerpt: string; relevance: number }> }>('/api/v1/ai/chat', {
     method: 'POST',
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ message: lastUserMsg?.content || '' }),
   });
+  return { role: 'assistant', content: resp.answer, sources: resp.sources };
 }
 
 // Graph

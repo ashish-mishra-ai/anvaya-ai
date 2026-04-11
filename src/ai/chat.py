@@ -44,8 +44,15 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
     try:
         from src.api.search import keyword_search, semantic_search
         from src.utils.vectors import reciprocal_rank_fusion
+        import re
 
-        kw_results = await keyword_search(message, limit=10)
+        # Sanitize query for FTS5 — strip special chars, keep words
+        sanitized = re.sub(r'[^\w\s]', ' ', message).strip()
+        # Take meaningful words only (skip short ones)
+        words = [w for w in sanitized.split() if len(w) > 2]
+        fts_query = " OR ".join(words[:8]) if words else sanitized
+
+        kw_results = await keyword_search(fts_query, limit=10)
         sem_results = await semantic_search(message, limit=10)
 
         kw_ranked = [(nid, score) for nid, score, _ in kw_results]

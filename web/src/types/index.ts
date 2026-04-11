@@ -104,7 +104,15 @@ export interface Settings {
   [key: string]: unknown;
 }
 
+export interface ChatSource {
+  note_id: string;
+  title: string;
+  excerpt: string;
+  relevance: number;
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  sources?: ChatSource[];
 }
