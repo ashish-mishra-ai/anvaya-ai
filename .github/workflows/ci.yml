@@ -201,21 +201,19 @@ jobs:
       - run: pytest --cov=src --cov-report=xml --cov-report=term-missing
       - name: Fix coverage paths for SonarCloud
         if: matrix.python-version == '3.12'
-        shell: bash
         run: |
-          python3 -c '
-          import xml.etree.ElementTree as ET
-          tree = ET.parse("coverage.xml")
-          root = tree.getroot()
-          for pkg in root.findall(".//package"):
-              for cls in pkg.findall(".//class"):
-                  fn = cls.get("filename", "")
-                  if fn and not fn.startswith("src/"):
-                      cls.set("filename", "src/" + fn)
-          for src in root.findall(".//source"):
-              src.text = "."
-          tree.write("coverage.xml", xml_declaration=True)
-          '
+          # pytest-cov generates absolute source paths and bare filenames.
+          # SonarCloud needs project-root-relative paths (src/foo.py).
+          # 1. Prefix bare filenames with src/
+          sed -i 's|filename="|filename="src/|g' coverage.xml
+          # 2. Fix any double-prefix (src/src/)
+          sed -i 's|filename="src/src/|filename="src/|g' coverage.xml
+          # 3. Replace absolute <source> with current dir
+          sed -i 's|<source>.*</source>|<source>.</source>|g' coverage.xml
+          # Verify
+          echo "Sample filenames after fix:"
+          grep -oP 'filename="[^"]*"' coverage.xml | head -3
+          grep -oP '<source>[^<]*</source>' coverage.xml | head -1
       - uses: codecov/codecov-action@v5
         if: matrix.python-version == '3.12'
         with:
