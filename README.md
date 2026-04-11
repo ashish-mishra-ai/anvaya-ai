@@ -33,7 +33,7 @@
 
 <br/>
 
-[How It Works](#how-it-works) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Features](#features) · [Security](#cicd--security) · [Contributing](#contributing)
+[How It Works](#how-it-works) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Features](#features) · [Security](#security) · [Contributing](#contributing)
 
 </div>
 
@@ -53,7 +53,7 @@ The result: a second brain that surfaces connections you'd never find, answers q
 
 ## How It Works
 
-Anvaya uses a **six-layer intelligence architecture** inspired by cognitive science and modern graph-based retrieval research. Each layer builds on the one below it — every interaction makes the system smarter.
+Anvaya uses a **seven-layer intelligence architecture** inspired by cognitive science and modern graph-based retrieval research. Each layer builds on the one below it — every interaction makes the system smarter.
 
 <div align="center">
 
@@ -65,6 +65,7 @@ Anvaya uses a **six-layer intelligence architecture** inspired by cognitive scie
 
 | Layer | What It Does | Why It Matters |
 |-------|-------------|----------------|
+| **Foundation** | SQLite FTS5 keyword search + ONNX semantic embeddings + Reciprocal Rank Fusion | Hybrid search combining exact keyword matches with semantic similarity. No external search engine, no cloud dependency — runs entirely on device. |
 | **Graph-Aware RAG** | 2-hop traversal from each search hit through the knowledge graph | Finds contextually related notes that flat vector search completely misses. Cross-cutting questions get dramatically better answers. |
 | **Entity Knowledge Graph** | Extracts people, projects, technologies, decisions, metrics as first-class graph nodes | "What decisions involved Sarah?" works across all note types without manual tagging. |
 | **Temporal Awareness** | Parses natural language time expressions into date ranges | "What did I decide last week" or "notes since March" just works — no date-picker needed. |
@@ -82,15 +83,15 @@ Anvaya uses a **six-layer intelligence architecture** inspired by cognitive scie
 
 </div>
 
-| Component | Technology | Why |
-|-----------|-----------|-----|
-| **Backend** | Python 3.12 + FastAPI | Async, fully typed, 25 REST endpoints |
-| **Database** | SQLite + FTS5 | Zero-config, embedded, full-text + vector in single file |
-| **Embeddings** | ONNX `all-MiniLM-L6-v2` | 30MB, CPU-only, always local — no PyTorch |
-| **LLM** | LiteLLM gateway | One interface to Ollama, OpenAI, Anthropic, Bedrock |
-| **Frontend** | React 19 + TypeScript + Tailwind v4 | 7 pages, 11 components, force-directed graph viz |
-| **Build** | Vite | Sub-second HMR |
-| **AI Engine** | 7 custom modules | Graph RAG, entities, temporal, communities, memory, activation, compounding |
+| Component | Technology | Details |
+|-----------|-----------|---------|
+| **Backend** | Python 3.12 + FastAPI | Async, fully typed, 65 API routes across 15 modules |
+| **Database** | SQLite + FTS5 | Zero-config, embedded, full-text search + vector similarity in a single file |
+| **Embeddings** | ONNX `all-MiniLM-L6-v2` | 30MB, CPU-only, always local — no PyTorch, no GPU required |
+| **LLM** | LiteLLM gateway | One interface to Ollama, OpenAI, Anthropic, AWS Bedrock, Groq |
+| **Frontend** | React 19 + TypeScript + Tailwind v4 | 7 pages, 11 components, force-directed knowledge graph visualization |
+| **Build** | Vite | Sub-second HMR, optimized production bundles |
+| **AI Engine** | 22 custom modules | Graph RAG, entity extraction, temporal parsing, community detection, cognitive memory, spreading activation, compounding, meeting intelligence, weekly digest, blind spot analysis, contradiction detection, and more |
 
 ### Resource footprint
 
@@ -136,7 +137,7 @@ uvicorn src.main:app --host 0.0.0.0 --port 8080
 
 ### LLM Configuration
 
-Anvaya defaults to **Ollama** — free, local, fully private. Switch providers via env or Settings UI:
+Anvaya defaults to **Ollama** — free, local, fully private. Switch providers via environment variables or the Settings UI:
 
 | Provider | Config |
 |----------|--------|
@@ -144,6 +145,7 @@ Anvaya defaults to **Ollama** — free, local, fully private. Switch providers v
 | OpenAI | `ANVAYA_AI_PROVIDER=openai` · `ANVAYA_AI_MODEL=gpt-4o-mini` · `ANVAYA_AI_API_KEY=sk-...` |
 | Anthropic | `ANVAYA_AI_PROVIDER=anthropic` · `ANVAYA_AI_MODEL=claude-3-haiku` · `ANVAYA_AI_API_KEY=sk-ant-...` |
 | AWS Bedrock | `ANVAYA_AI_PROVIDER=bedrock` · `ANVAYA_AI_MODEL=us.anthropic.claude-3-5-haiku-20241022-v1:0` |
+| Groq | `ANVAYA_AI_PROVIDER=groq` · `ANVAYA_AI_MODEL=llama-3.1-8b-instant` · `ANVAYA_AI_API_KEY=gsk_...` |
 
 > **Note:** Embeddings always run locally via ONNX regardless of LLM choice. Your notes never leave your machine for search.
 
@@ -198,43 +200,30 @@ Anvaya defaults to **Ollama** — free, local, fully private. Switch providers v
 
 ## Screenshots
 
-<details>
-<summary>📸 Click to expand</summary>
-<br/>
+<div align="center">
+
+<img src="docs/screenshots/demo.gif" alt="Anvaya demo — dashboard, notes, knowledge graph, chat, calendar" width="800"/>
+
+</div>
 
 | | |
 |---|---|
 | **Home Dashboard** | **Notes** |
 | ![Home](docs/screenshots/01-home.png) | ![Notes](docs/screenshots/02-notes.png) |
-| **Knowledge Graph** | **Calendar** |
-| ![Graph](docs/screenshots/03-graph.png) | ![Calendar](docs/screenshots/04-calendar.png) |
-
-</details>
+| **Knowledge Graph** | **Graph Connections** |
+| ![Graph](docs/screenshots/03-graph.png) | ![Connections](docs/screenshots/03b-graph-connections.png) |
+| **Chat** | **Calendar** |
+| ![Chat](docs/screenshots/06-chat.png) | ![Calendar](docs/screenshots/05-calendar.png) |
 
 ---
 
-## CI/CD & Security
+## Security
 
-Every commit runs through a **15-job security pipeline**:
+Every commit runs through a **14-job CI pipeline** covering code quality, SAST, SCA, container scanning, and license compliance. Released images are signed with cosign/Sigstore and include SLSA Build Level 3 provenance via GitHub artifact attestations. All 90 GitHub Actions references are pinned to commit SHAs.
 
-| Category | Tools | Status |
-|----------|-------|--------|
-| **Code Quality** | SonarCloud (bugs, smells, duplication) | [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=ashish-mishra-ai_anvaya-ai&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ashish-mishra-ai_anvaya-ai) |
-| **Static Analysis** | Ruff (lint + format), mypy (types) | [![CI](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/ci.yml) |
-| **Coverage** | pytest-cov → Codecov + SonarCloud | [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=ashish-mishra-ai_anvaya-ai&metric=coverage)](https://sonarcloud.io/summary/new_code?id=ashish-mishra-ai_anvaya-ai) |
-| **SAST** | Bandit, Semgrep, CodeQL | ✅ |
-| **Secret Scanning** | gitleaks (pre-commit + CI) | ✅ |
-| **SCA** | pip-audit, npm audit | ✅ |
-| **Container Security** | Trivy (image + filesystem) | ✅ |
-| **License Compliance** | pip-licenses (Apache/MIT/BSD) | ✅ |
-| **SBOM** | CycloneDX (JSON) | ✅ |
-| **Supply Chain** | OpenSSF Scorecard, Dependabot (4 ecosystems) | [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ashish-mishra-ai/anvaya-ai/badge)](https://scorecard.dev/viewer/?uri=github.com/ashish-mishra-ai/anvaya-ai) |
-| **Build Provenance** | GitHub artifact attestation (SLSA) | ✅ |
-| **CI Hardening** | StepSecurity harden-runner (egress audit) | ✅ |
-| **Image Signing** | cosign / Sigstore | ✅ |
-| **Container Registry** | GHCR (auto-publish on main) | [![Docker Publish](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/publish.yml/badge.svg)](https://github.com/ashish-mishra-ai/anvaya-ai/actions/workflows/publish.yml) |
+For the full breakdown of our CI pipeline, supply chain security measures, release pipeline, and testing strategy, see **[Security & Supply Chain](docs/SECURITY_AND_SUPPLY_CHAIN.md)**.
 
-All GitHub Actions are **pinned to commit SHAs** — not mutable tags.
+See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
 
 ---
 
@@ -262,10 +251,6 @@ Contributions welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 - 🐛 [Report a bug](https://github.com/ashish-mishra-ai/anvaya-ai/issues/new?template=bug_report.yml)
 - 💡 [Request a feature](https://github.com/ashish-mishra-ai/anvaya-ai/issues/new?template=feature_request.yml)
 
-## Security
-
-See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
-
 ## License
 
 [Apache 2.0](LICENSE)
@@ -275,7 +260,5 @@ See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
 <div align="center">
 
 **Anvaya** (अन्वय) — Sanskrit for *connection, logical sequence, tracing back*.
-
-Built with ❤️ and graph theory.
 
 </div>
