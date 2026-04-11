@@ -79,8 +79,12 @@ async def get_graph(
     edge_params: list = [min_strength]
 
     edge_rows = await db.execute_fetchall(
-        f"""SELECT c.source_note_id, c.target_note_id, c.strength, c.type
+        f"""SELECT c.source_note_id, c.target_note_id, c.strength, c.type,
+                   c.explanation,
+                   n1.title as source_title, n2.title as target_title
             FROM connections c
+            JOIN notes n1 ON n1.id = c.source_note_id
+            JOIN notes n2 ON n2.id = c.target_note_id
             WHERE {' AND '.join(edge_conditions)}
             ORDER BY c.strength DESC""",
         edge_params,
@@ -91,8 +95,12 @@ async def get_graph(
         GraphEdge(
             source=r["source_note_id"],
             target=r["target_note_id"],
+            source_title=r["source_title"] or "",
+            target_title=r["target_title"] or "",
             strength=r["strength"],
             type=r["type"],
+            connection_type=r["type"] or "",
+            explanation=r["explanation"] or "",
         )
         for r in edge_rows
         if r["source_note_id"] in note_ids and r["target_note_id"] in note_ids

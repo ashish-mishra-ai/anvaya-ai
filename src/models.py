@@ -261,8 +261,12 @@ class GraphNode(BaseModel):
 class GraphEdge(BaseModel):
     source: str
     target: str
+    source_title: str = ""
+    target_title: str = ""
     strength: float
     type: str = "semantic"
+    connection_type: str = ""
+    explanation: str = ""
 
 
 class GraphResponse(BaseModel):
