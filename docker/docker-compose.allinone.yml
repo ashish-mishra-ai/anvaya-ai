@@ -17,6 +17,8 @@ services:
     environment:
       - ANVAYA_CONFIG=/app/config.yaml
       - OLLAMA_HOST=0.0.0.0:11434
+      - HF_HOME=/app/data/cache/huggingface
+      - XDG_CACHE_HOME=/app/data/cache
     restart: unless-stopped
     deploy:
       resources:

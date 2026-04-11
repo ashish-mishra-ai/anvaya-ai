@@ -6,7 +6,6 @@ Set ANVAYA_BRIDGE_MODE=telegram or discord. Tunnel: cloudflared tunnel --url htt
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import os
 import sys
@@ -51,6 +50,26 @@ async def api_create_note(title: str, content: str) -> str:
         return str(data.get("id", "ok"))
 
 
+async def api_transcribe_audio(content: bytes, filename: str = "audio.ogg") -> dict:
+    """POST multipart audio to local STT; creates a meeting note on the server."""
+    async with httpx.AsyncClient(timeout=httpx.Timeout(600.0)) as client:
+        r = await client.post(
+            f"{API}/api/v1/meeting/transcribe",
+            files={"file": (filename, content)},
+            headers=_headers(),
+        )
+        r.raise_for_status()
+        return r.json()
+
+
+def _is_audio_attachment(filename: str, content_type: str | None) -> bool:
+    ct = (content_type or "").lower()
+    fn = (filename or "").lower()
+    if ct.startswith("audio/"):
+        return True
+    return any(fn.endswith(ext) for ext in (".ogg", ".opus", ".oga", ".wav", ".webm", ".mp3", ".m4a", ".flac"))
+
+
 def run_telegram_sync() -> None:
     token = os.environ.get("ANVAYA_TELEGRAM_BOT", "")
     allow = {int(x.strip()) for x in os.environ.get("ANVAYA_TELEGRAM_IDS", "").split(",") if x.strip().isdigit()}
@@ -58,7 +77,7 @@ def run_telegram_sync() -> None:
         logger.error("Need ANVAYA_TELEGRAM_BOT and ANVAYA_TELEGRAM_IDS")
         sys.exit(1)
 
-    from telegram import Update
+    from telegram import Update  # noqa: TC002
     from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
     async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -79,9 +98,22 @@ def run_telegram_sync() -> None:
                 await update.message.reply_text(f"Search failed: {e}")
             return
         if update.message.voice:
-            await update.message.reply_text(
-                "Voice: upload is planned — use POST /api/v1/meeting/transcribe with meeting extras installed."
-            )
+            try:
+                tg_file = await context.bot.get_file(update.message.voice.file_id)
+                raw = await tg_file.download_as_bytearray()
+                result = await api_transcribe_audio(bytes(raw), "telegram_voice.ogg")
+                preview = str(result.get("text_preview", ""))[:3500]
+                title = result.get("title", "Meeting")
+                nid = result.get("note_id", "")
+                await update.message.reply_text(
+                    f"Transcribed: {title} ({nid})\n\n{preview}"[:4000],
+                )
+            except Exception as e:
+                logger.exception("Telegram voice transcribe failed")
+                await update.message.reply_text(
+                    "Voice transcription failed (check API URL and that the server has STT; Docker images include it): "
+                    f"{e}",
+                )
             return
         if text:
             try:
@@ -116,6 +148,23 @@ def run_discord_sync() -> None:
         if message.author.id not in allow:
             logger.warning("Rejected Discord user %s", message.author.id)
             return
+        if message.attachments:
+            for att in message.attachments:
+                if not _is_audio_attachment(att.filename or "", att.content_type):
+                    continue
+                try:
+                    data = await att.read()
+                    fn = att.filename or "discord_audio.ogg"
+                    result = await api_transcribe_audio(data, fn)
+                    preview = str(result.get("text_preview", ""))[:1900]
+                    title = result.get("title", "Meeting")
+                    nid = result.get("note_id", "")
+                    await message.reply(f"Transcribed: {title} ({nid})\n\n{preview}"[:2000])
+                except Exception as e:
+                    logger.exception("Discord audio transcribe failed")
+                    await message.reply(f"Transcription failed: {e}"[:2000])
+                return
+
         text = (message.content or "").strip()
         if text.startswith("/ask"):
             q = text[4:].strip()

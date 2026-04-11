@@ -15,6 +15,8 @@ services:
       - anvaya-data:/app/data
     environment:
       - ANVAYA_CONFIG=/app/config.yaml
+      - HF_HOME=/app/data/cache/huggingface
+      - XDG_CACHE_HOME=/app/data/cache
     depends_on:
       ollama:
         condition: service_healthy
@@ -23,7 +25,8 @@ services:
       resources:
         limits:
           cpus: "2.0"
-          memory: 512M
+          # Local Whisper (faster-whisper) needs headroom for model weights + runtime
+          memory: 2G
     read_only: true
     tmpfs:
       - /tmp:size=100M

@@ -58,17 +58,20 @@ The result: a second brain that surfaces connections you'd never find, answers q
 - **Hybrid retrieval** — FTS5 BM25 + sqlite-vec ANN + RRF + FlashRank (numpy fallback if the vec extension does not load)
 - **Chat** — Same stack as search, plus **CRAG**: extra graph expansion when retrieval confidence is low, with explicit low-confidence hints
 - **MCP** — `anvaya-mcp` (stdio or SSE) so agents and IDEs query your graph with tools + a graph resource
-- **Optional add-ons** — Telegram/Discord bridge (user-ID whitelist), local meeting STT (`anvaya[meeting]`), append-only JSONL traces (`ANVAYA_OBSERVABILITY=1`)
+- **Optional add-ons** — append-only JSONL traces (`ANVAYA_OBSERVABILITY=1`)
+- **Upcoming** — **Telegram / Discord bridge** (user-ID whitelist, `/ask`, inbox capture) and **local meeting recorder + STT** (Docker-friendly faster-whisper, Chat mic, API upload) — see [Optional integrations](#optional-integrations)
 - **Entities** — Extraction plus LLM-assisted resolution for near-duplicate nodes
 - **Privacy-by-default** — Local ONNX embeddings; only answer *synthesis* hits your LLM — see [Local-first privacy](#local-first-privacy-guardrails)
 
-**Works with:** Ollama · OpenAI · Anthropic · AWS Bedrock · Groq · MCP clients · Telegram · Discord
+**Works with:** Ollama · OpenAI · Anthropic · AWS Bedrock · Groq · MCP clients · *(Telegram / Discord — [upcoming](#optional-integrations))*
 
 ---
 
 ## Quick Start
 
 ### Docker (recommended)
+
+**Upcoming:** official images will ship **local meeting transcription** built in (faster-whisper + ffmpeg, no extra `pip`), with Whisper weights cached on the mounted volume (`/app/data/cache`) on first use.
 
 ```bash
 # All-in-one: Anvaya + Ollama, zero config
@@ -91,10 +94,7 @@ Open [http://localhost:8080](http://localhost:8080).
 git clone https://github.com/ashish-mishra-ai/anvaya-ai.git
 cd anvaya-ai
 pip install -e .
-# Optional: meeting transcription (API + Chat mic) — faster-whisper
-# pip install -e '.[meeting]'
-# Optional: Telegram / Discord bridge
-# pip install -e '.[bridge]'
+# Upcoming extras — meeting STT (`anvaya[meeting]`) + Telegram/Discord bridge (`anvaya[bridge]`); see Optional integrations
 cd web && npm ci && npm run build && cd ..
 uvicorn src.main:app --host 0.0.0.0 --port 8080
 ```
@@ -185,7 +185,7 @@ flowchart LR
 | **Frontend** | React 19 + TypeScript + Tailwind v4 | 7 pages, 11 components, force-directed knowledge graph visualization |
 | **Build** | Vite | Sub-second HMR, optimized production bundles |
 | **AI Engine** | 28 Python modules under `src/ai/` (excluding `__init__.py`) | Hybrid retrieval, graph RAG, **CRAG** gating, entity extraction + **resolution**, temporal parsing, communities, cognitive memory, compounding, meeting intelligence, weekly digest, blind spots, contradictions, optional traces |
-| **Agents & chat apps** | MCP (`anvaya-mcp`), optional bridge | stdio/SSE MCP; Telegram/Discord whitelist bots calling the same HTTP API |
+| **Agents & chat apps** | MCP (`anvaya-mcp`); **bridge — upcoming** | stdio/SSE MCP today; Telegram/Discord whitelist bots (**upcoming**) calling the same HTTP API |
 
 ### Resource footprint
 
@@ -202,7 +202,7 @@ flowchart LR
 
 ## Optional integrations
 
-Expand for MCP, messaging bridge, meeting STT, and observability (operators & power users).
+Expand for MCP and observability today. **Telegram / Discord** and **meeting recorder + STT** are **upcoming** (documented below for early adopters). Operators & power users.
 
 <details>
 <summary><strong>MCP</strong> — <code>anvaya-mcp</code> for Claude Desktop, Cursor, remote SSE</summary>
@@ -217,22 +217,23 @@ Expand for MCP, messaging bridge, meeting STT, and observability (operators & po
 </details>
 
 <details>
-<summary><strong>Telegram / Discord bridge</strong> — whitelist + <code>/ask</code></summary>
+<summary><strong>Telegram / Discord bridge</strong> — <em>upcoming</em> · whitelist + <code>/ask</code></summary>
 
-`pip install 'anvaya[bridge]'`, then set `ANVAYA_BRIDGE_MODE` (`telegram` or `discord`), the bot token (`ANVAYA_TELEGRAM_BOT` / `ANVAYA_DISCORD_BOT`), and **numeric allowlists** (`ANVAYA_TELEGRAM_IDS` / `ANVAYA_DISCORD_IDS`, comma-separated). Point `ANVAYA_BRIDGE_API` at your public API URL; optional `ANVAYA_BRIDGE_TOKEN` if the API expects JWT.
+**Status: upcoming.** Planned experience: `pip install 'anvaya[bridge]'`, then set `ANVAYA_BRIDGE_MODE` (`telegram` or `discord`), the bot token (`ANVAYA_TELEGRAM_BOT` / `ANVAYA_DISCORD_BOT`), and **numeric allowlists** (`ANVAYA_TELEGRAM_IDS` / `ANVAYA_DISCORD_IDS`, comma-separated). Point `ANVAYA_BRIDGE_API` at your public API URL; optional `ANVAYA_BRIDGE_TOKEN` if the API expects JWT.
 
 - **`/ask …`** — hybrid search, matching note titles (Telegram up to ~4k chars; Discord ~2k).
 - **Plain text** — saved as an inbox note (`Inbox from Telegram` / `Inbox from Discord`).
-- **Voice (Telegram)** — hints to use `POST /api/v1/meeting/transcribe` when meeting extras are installed.
+- **Voice (Telegram)** — planned: voice messages downloaded and sent to `POST /api/v1/meeting/transcribe` on the server (together with **upcoming** meeting STT in Docker / `anvaya[meeting]`).
+- **Audio (Discord)** — planned: first audio attachment transcribed the same way.
 
 Expose the API with **[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation/)**: `cloudflared tunnel --url http://127.0.0.1:8080` (no router port forwarding).
 
 </details>
 
 <details>
-<summary><strong>Meeting transcription</strong> — API + Chat mic</summary>
+<summary><strong>Meeting transcription</strong> — <em>upcoming</em> · API + Chat mic</summary>
 
-Install **`pip install 'anvaya[meeting]'`** (faster-whisper). **`POST /api/v1/meeting/transcribe`** accepts multipart audio (webm/ogg/wav). The **Chat** UI can record from the microphone and create a meeting note. Tune **`ANVAYA_WHISPER_MODEL`**, **`ANVAYA_WHISPER_DEVICE`**, **`ANVAYA_WHISPER_COMPUTE`** if needed.
+**Status: upcoming.** Planned: **Docker** images include faster-whisper (no separate `pip`); **from source**, `pip install 'anvaya[meeting]'`. **`POST /api/v1/meeting/transcribe`** will accept multipart audio (webm/ogg/wav). The **Chat** UI will support **mic recording** (start/stop) and **file upload**. Tune **`ANVAYA_WHISPER_MODEL`**, **`ANVAYA_WHISPER_DEVICE`**, **`ANVAYA_WHISPER_COMPUTE`** when shipped.
 
 </details>
 
@@ -249,7 +250,7 @@ Set **`ANVAYA_OBSERVABILITY=1`** to append structured JSON lines to **`data/obse
 
 - **Embeddings** run on-device (ONNX MiniLM); note text for search is never sent to a cloud embedding API unless you explicitly switch `embeddings.provider` in config.
 - **Hybrid retrieval** scores happen locally; only chat *synthesis* calls your configured LLM (Ollama, OpenAI, Bedrock, etc.).
-- **Sanitization before the LLM**: chat prompts use truncated note excerpts and graph edge explanations — not your full database. Optional bridge bots should use HTTPS tunnels and **never** disable the user-ID whitelist on production accounts.
+- **Sanitization before the LLM**: chat prompts use truncated note excerpts and graph edge explanations — not your full database. When the **upcoming** Telegram/Discord bridge ships, run it over HTTPS tunnels and **never** disable the user-ID whitelist on production accounts.
 - **No product telemetry** in the server; observability is **opt-in** and writes only to paths you control.
 
 ---
@@ -274,12 +275,12 @@ Set **`ANVAYA_OBSERVABILITY=1`** to append structured JSON lines to **`data/obse
 ### 📝 Productivity
 - Markdown editor, 6 note types
 - Auto-linking on every save
-- Meeting intelligence (action items, decisions) + optional **local STT** (API + Chat mic)
+- Meeting intelligence (action items, decisions) · **local STT + Chat mic recorder — upcoming**
 - AI-generated weekly digest
 - Interactive knowledge graph
 - Calendar heatmap
 - **MCP server** — agents query your graph via tools + `anvaya://graph/viz`
-- **Telegram / Discord bridge** — `/ask` search or inbox capture (ID whitelist)
+- **Telegram / Discord bridge** — `/ask` search or inbox capture (ID whitelist) — **upcoming**
 
 
 </td></tr>
@@ -341,7 +342,7 @@ See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
 |---|--------|------------------------|
 | **Your data** | Self-host, single SQLite file | Cloud account |
 | **Retrieval** | Hybrid BM25 + dense + rerank + graph | Varies |
-| **Agents** | MCP + optional bridge | Limited / closed |
+| **Agents** | MCP + **bridge — upcoming** | Limited / closed |
 
 [Full comparison table (Obsidian, Mem, Notion AI, Reflect)](docs/COMPARISON.md)
 

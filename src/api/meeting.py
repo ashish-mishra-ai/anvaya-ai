@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
+import importlib.util
 import logging
 import os
 import tempfile
+import threading
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 
@@ -18,6 +22,33 @@ logger = logging.getLogger("anvaya.api.meeting")
 
 router = APIRouter(prefix="/api/v1", tags=["meeting"])
 
+_whisper_lock = threading.Lock()
+_whisper_model = None
+_whisper_key: tuple[str, str, str] | None = None
+
+
+def _get_whisper_model() -> Any:
+    """Single cached Whisper model (expensive to load; ~GB-scale weights)."""
+    global _whisper_model, _whisper_key
+    from faster_whisper import WhisperModel
+
+    name = os.environ.get("ANVAYA_WHISPER_MODEL", "distil-large-v3")
+    device = os.environ.get("ANVAYA_WHISPER_DEVICE", "cpu")
+    compute_type = os.environ.get("ANVAYA_WHISPER_COMPUTE", "int8")
+    key = (name, device, compute_type)
+    with _whisper_lock:
+        if _whisper_model is None or _whisper_key != key:
+            _whisper_model = WhisperModel(name, device=device, compute_type=compute_type)
+            _whisper_key = key
+        return _whisper_model
+
+
+def _transcribe_path(path: str) -> tuple[str, Any]:
+    model = _get_whisper_model()
+    segments, info = model.transcribe(path, beam_size=5)
+    text = "".join(s.text for s in segments).strip()
+    return text, info
+
 
 @router.post("/meeting/transcribe")
 async def transcribe_audio(
@@ -27,30 +58,22 @@ async def transcribe_audio(
     _user: str | None = Depends(get_current_user),
 ) -> dict:
     """Transcribe audio (webm/ogg/wav) using faster-whisper when installed; create a meeting note."""
-    try:
-        from faster_whisper import WhisperModel
-    except ImportError as e:
+    if importlib.util.find_spec("faster_whisper") is None:
         raise HTTPException(
             status_code=503,
             detail="Install meeting extras: pip install 'anvaya[meeting]' (faster-whisper).",
-        ) from e
+        )
 
     raw = await file.read()
     if not raw:
         raise HTTPException(status_code=400, detail="Empty upload")
-
-    model_name = os.environ.get("ANVAYA_WHISPER_MODEL", "distil-large-v3")
-    device = os.environ.get("ANVAYA_WHISPER_DEVICE", "cpu")
-    compute_type = os.environ.get("ANVAYA_WHISPER_COMPUTE", "int8")
 
     with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as tmp:
         tmp.write(raw)
         path = tmp.name
 
     try:
-        model = WhisperModel(model_name, device=device, compute_type=compute_type)
-        segments, info = model.transcribe(path, beam_size=5)
-        text = "".join(s.text for s in segments).strip()
+        text, info = await asyncio.to_thread(_transcribe_path, path)
     finally:
         with contextlib.suppress(OSError):
             os.unlink(path)
