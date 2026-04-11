@@ -208,8 +208,29 @@ When answering:
                     relevance=0.5,
                 ))
 
+    # Phase 5: Compound — store good syntheses as insight notes
+    compounded = None
+    try:
+        from src.ai.compound import compound_answer
+
+        compounded = await compound_answer(
+            question=message,
+            answer=answer,
+            sources=sources,
+            graph_hops=max_hops_used,
+        )
+        if compounded:
+            logger.info(
+                "Compounded insight '%s' from %d sources",
+                compounded["title"][:50],
+                compounded["source_count"],
+            )
+    except Exception as e:
+        logger.warning("Compounding failed (non-fatal): %s", e)
+
     return {
         "answer": answer,
         "sources": sources,
         "graph_hops": max_hops_used,
+        "compounded": compounded,
     }

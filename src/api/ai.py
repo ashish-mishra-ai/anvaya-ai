@@ -15,6 +15,7 @@ from src.models import (
     ChatRequest,
     ChatResponse,
     ChatSource,
+    CompoundedInsight,
     ConnectionResponse,
     InstantSynthesizeRequest,
     InstantSynthesizeResponse,
@@ -57,11 +58,15 @@ async def ai_chat(
 
         result = await chat(req.message, req.context_note_id)
         conversation_id = req.conversation_id or str(uuid.uuid4())
+        compounded = None
+        if result.get("compounded"):
+            compounded = CompoundedInsight(**result["compounded"])
         return ChatResponse(
             answer=result["answer"],
             sources=result["sources"],
             conversation_id=conversation_id,
             graph_hops=result.get("graph_hops", 0),
+            compounded=compounded,
         )
     except Exception as e:
         logger.error("Chat error: %s", e)

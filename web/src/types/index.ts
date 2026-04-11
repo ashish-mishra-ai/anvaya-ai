@@ -121,9 +121,17 @@ export interface ChatSource {
   relevance: number;
 }
 
+export interface CompoundedInsight {
+  note_id: string;
+  title: string;
+  source_count: number;
+  graph_hops: number;
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   sources?: ChatSource[];
   graph_hops?: number;
+  compounded?: CompoundedInsight;
 }

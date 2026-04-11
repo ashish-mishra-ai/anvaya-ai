@@ -163,11 +163,19 @@ class ChatRequest(BaseModel):
     conversation_id: str | None = None
 
 
+class CompoundedInsight(BaseModel):
+    note_id: str
+    title: str
+    source_count: int
+    graph_hops: int
+
+
 class ChatResponse(BaseModel):
     answer: str
     sources: list[ChatSource] = Field(default_factory=list)
     conversation_id: str
     graph_hops: int = 0
+    compounded: CompoundedInsight | None = None
 
 
 class ChatSource(BaseModel):

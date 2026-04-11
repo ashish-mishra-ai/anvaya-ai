@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Send, FileText } from 'lucide-react';
+import { Send, FileText, Sparkles } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ChatMessage } from '../types';
@@ -116,6 +116,20 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
                       <span className="text-xs text-[#6366f1] truncate">{s.title}</span>
                     </button>
                   ))}
+                </div>
+              )}
+
+              {/* Compounded insight badge */}
+              {msg.compounded && (
+                <div className="mt-2 pt-2 border-t border-[#2e3144]">
+                  <button
+                    onClick={() => navigate(`/notes/${msg.compounded!.note_id}`)}
+                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#a855f7]/10 hover:bg-[#a855f7]/20 transition-colors w-full text-left"
+                  >
+                    <Sparkles size={12} className="text-[#a855f7] shrink-0" />
+                    <span className="text-[10px] text-[#a855f7] font-medium">Saved as insight</span>
+                    <span className="text-[10px] text-[#8b8fa3] truncate ml-auto">{msg.compounded.title.replace('Insight: ', '')}</span>
+                  </button>
                 </div>
               )}
             </div>
