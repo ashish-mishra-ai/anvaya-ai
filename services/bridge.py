@@ -62,6 +62,13 @@ async def api_transcribe_audio(content: bytes, filename: str = "audio.ogg") -> d
         return r.json()
 
 
+def _user_facing_error(exc: Exception) -> str:
+    """Avoid echoing raw exceptions (URLs, stack hints) to Telegram/Discord users."""
+    if os.environ.get("ANVAYA_BRIDGE_VERBOSE_ERRORS", "").strip() == "1":
+        return str(exc)
+    return "Request failed. See bridge logs or try again."
+
+
 def _is_audio_attachment(filename: str, content_type: str | None) -> bool:
     ct = (content_type or "").lower()
     fn = (filename or "").lower()
@@ -95,7 +102,8 @@ def run_telegram_sync() -> None:
                 out = await api_search(q)
                 await update.message.reply_text(out[:4000])
             except Exception as e:
-                await update.message.reply_text(f"Search failed: {e}")
+                logger.exception("Telegram /ask failed")
+                await update.message.reply_text(f"Search failed: {_user_facing_error(e)}")
             return
         if update.message.voice:
             try:
@@ -112,7 +120,7 @@ def run_telegram_sync() -> None:
                 logger.exception("Telegram voice transcribe failed")
                 await update.message.reply_text(
                     "Voice transcription failed (check API URL and that the server has STT; Docker images include it): "
-                    f"{e}",
+                    f"{_user_facing_error(e)}",
                 )
             return
         if text:
@@ -120,7 +128,8 @@ def run_telegram_sync() -> None:
                 nid = await api_create_note("Inbox from Telegram", text)
                 await update.message.reply_text(f"Saved note {nid}")
             except Exception as e:
-                await update.message.reply_text(f"Failed: {e}")
+                logger.exception("Telegram create note failed")
+                await update.message.reply_text(f"Failed: {_user_facing_error(e)}")
 
     app = Application.builder().token(token).build()
     app.add_handler(MessageHandler(filters.TEXT | filters.VOICE, handle))
@@ -162,7 +171,7 @@ def run_discord_sync() -> None:
                     await message.reply(f"Transcribed: {title} ({nid})\n\n{preview}"[:2000])
                 except Exception as e:
                     logger.exception("Discord audio transcribe failed")
-                    await message.reply(f"Transcription failed: {e}"[:2000])
+                    await message.reply(f"Transcription failed: {_user_facing_error(e)}"[:2000])
                 return
 
         text = (message.content or "").strip()
@@ -175,14 +184,16 @@ def run_discord_sync() -> None:
                 out = await api_search(q)
                 await message.reply(out[:2000])
             except Exception as e:
-                await message.reply(f"Search failed: {e}")
+                logger.exception("Discord /ask failed")
+                await message.reply(f"Search failed: {_user_facing_error(e)}")
             return
         if text:
             try:
                 nid = await api_create_note("Inbox from Discord", text)
                 await message.reply(f"Saved note {nid}")
             except Exception as e:
-                await message.reply(f"Failed: {e}")
+                logger.exception("Discord create note failed")
+                await message.reply(f"Failed: {_user_facing_error(e)}")
 
     client.run(tok)
 

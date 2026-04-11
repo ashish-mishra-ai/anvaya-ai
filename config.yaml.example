@@ -31,3 +31,5 @@ features:
   meeting_intelligence: true
   weekly_digest: true
   digest_day: "sunday"
+  # LLM-assisted near-duplicate entity merge (sends short snippets to your configured LLM). Set false with cloud providers if you want no background egress from entity extraction.
+  entity_resolution_llm: true
