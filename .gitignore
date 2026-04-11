@@ -68,4 +68,5 @@ AGENTS.md
 
 # Internal docs (trade secrets, PRDs, strategies)
 docs/*.md
+!docs/SECURITY_AND_SUPPLY_CHAIN.md
 !docs/screenshots/
