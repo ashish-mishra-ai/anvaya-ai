@@ -215,7 +215,7 @@ jobs:
         run: docker build -t anvaya:ci -f docker/Dockerfile .
 
       - name: Trivy vulnerability scan (SARIF)
-        uses: aquasecurity/trivy-action@18f2510ee396bbf400402947e7f25d18e1e12144 # v0.29.0
+        uses: aquasecurity/trivy-action@0.29.0 # v0.29.0
         with:
           image-ref: "anvaya:ci"
           format: "sarif"
@@ -229,7 +229,7 @@ jobs:
           sarif_file: "trivy-results.sarif"
 
       - name: Trivy scan (table for logs)
-        uses: aquasecurity/trivy-action@18f2510ee396bbf400402947e7f25d18e1e12144 # v0.29.0
+        uses: aquasecurity/trivy-action@0.29.0 # v0.29.0
         with:
           image-ref: "anvaya:ci"
           format: "table"
@@ -249,7 +249,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -e . cyclonedx-bom
-      - run: cyclonedx-py environment --format json --output sbom.json
+      - run: cyclonedx-py environment -o sbom.json
       - name: Upload SBOM
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
