@@ -61,6 +61,7 @@ async def ai_chat(
             answer=result["answer"],
             sources=result["sources"],
             conversation_id=conversation_id,
+            graph_hops=result.get("graph_hops", 0),
         )
     except Exception as e:
         logger.error("Chat error: %s", e)

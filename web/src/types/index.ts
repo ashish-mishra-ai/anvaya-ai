@@ -125,4 +125,5 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   sources?: ChatSource[];
+  graph_hops?: number;
 }

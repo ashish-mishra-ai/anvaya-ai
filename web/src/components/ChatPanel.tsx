@@ -98,7 +98,14 @@ export default function ChatPanel({ showSources = true }: ChatPanelProps) {
               {/* Sources */}
               {showSources && msg.sources && msg.sources.length > 0 && (
                 <div className="mt-3 pt-3 border-t border-[#2e3144] space-y-1.5">
-                  <span className="text-[10px] text-[#8b8fa3] uppercase tracking-wider">Sources</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-[#8b8fa3] uppercase tracking-wider">Sources</span>
+                    {msg.graph_hops != null && msg.graph_hops > 0 && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#6366f1]/10 text-[#6366f1]">
+                        🔗 {msg.graph_hops}-hop graph
+                      </span>
+                    )}
+                  </div>
                   {msg.sources.map((s) => (
                     <button
                       key={s.note_id}

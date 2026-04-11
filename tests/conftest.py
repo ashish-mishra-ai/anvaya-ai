@@ -9,7 +9,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 # Must set before any imports
-os.environ["ANVAYA_CONFIG"] = ""
+os.environ["ANVAYA_CONFIG"] = "/dev/null"
 
 
 @pytest_asyncio.fixture

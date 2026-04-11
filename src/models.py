@@ -167,6 +167,7 @@ class ChatResponse(BaseModel):
     answer: str
     sources: list[ChatSource] = Field(default_factory=list)
     conversation_id: str
+    graph_hops: int = 0
 
 
 class ChatSource(BaseModel):
