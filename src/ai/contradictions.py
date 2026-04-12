@@ -177,17 +177,17 @@ Only flag genuine contradictions — not mere differences in topic or perspectiv
 
             try:
                 response = await acompletion(
-                        **litellm_kwargs(),
-                        messages=[
-                            {
-                                "role": "system",
-                                "content": "You are a precise fact-checker. Analyze texts for contradictions. Respond only with valid JSON.",
-                            },
-                            {"role": "user", "content": comparison_prompt},
-                        ],
-                        temperature=0.1,
-                        max_tokens=500,
-                    )
+                    **litellm_kwargs(),
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": "You are a precise fact-checker. Analyze texts for contradictions. Respond only with valid JSON.",
+                        },
+                        {"role": "user", "content": comparison_prompt},
+                    ],
+                    temperature=0.1,
+                    max_tokens=500,
+                )
 
                 answer_text = response.choices[0].message.content.strip()
 

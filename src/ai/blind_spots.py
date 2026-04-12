@@ -409,17 +409,17 @@ Respond in JSON format:
 Be practical and specific. Don't recommend things for trivially common words."""
 
         response = await acompletion(
-                **litellm_kwargs(),
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are Anvaya, a knowledge assistant. Respond only with valid JSON arrays.",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                temperature=0.3,
-                max_tokens=2000,
-            )
+            **litellm_kwargs(),
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are Anvaya, a knowledge assistant. Respond only with valid JSON arrays.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.3,
+            max_tokens=2000,
+        )
 
         answer_text = response.choices[0].message.content.strip()
 
