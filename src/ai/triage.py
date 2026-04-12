@@ -7,7 +7,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.triage")
@@ -36,7 +36,6 @@ async def triage_object(object_id: str) -> dict:
 
     Returns dict with keys: triage_status, action_items, reasoning.
     """
-    cfg = get_config()
     db = await get_db()
 
     # Fetch the object
@@ -57,9 +56,8 @@ async def triage_object(object_id: str) -> dict:
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {"role": "system", "content": TRIAGE_PROMPT},
                 {
@@ -70,11 +68,6 @@ async def triage_object(object_id: str) -> dict:
             "temperature": 0.3,
             "max_tokens": 500,
         }
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
 
         response = await acompletion(**kwargs)
         raw = response.choices[0].message.content.strip()

@@ -12,7 +12,7 @@ import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.communities")
@@ -123,7 +123,6 @@ async def detect_communities(min_strength: float = 0.25) -> list[dict]:
 
 async def summarize_community(community: dict) -> str:
     """Generate AI summary for a community."""
-    cfg = get_config()
     db = await get_db()
 
     # Get full content of community notes
@@ -157,9 +156,8 @@ Summarize: What is the common theme? What insights emerge from seeing these note
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {"role": "system", "content": "You summarize note clusters concisely."},
                 {"role": "user", "content": prompt},
@@ -167,11 +165,6 @@ Summarize: What is the common theme? What insights emerge from seeing these note
             "temperature": 0.5,
             "max_tokens": 200,
         }
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
-
         response = await acompletion(**kwargs)
         return response.choices[0].message.content.strip()
 

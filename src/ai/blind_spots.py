@@ -8,7 +8,7 @@ import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.blind_spots")
@@ -185,7 +185,6 @@ async def detect_blind_spots() -> list[dict]:
 
     Returns list of blind spots with topic, frequency, and recommendation.
     """
-    cfg = get_config()
     db = await get_db()
     now = datetime.now(UTC)
     thirty_days_ago = (now - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
@@ -409,39 +408,18 @@ Respond in JSON format:
 
 Be practical and specific. Don't recommend things for trivially common words."""
 
-        provider = cfg.ai.provider
-        model_name = cfg.ai.model
-
-        if provider == "ollama":
-            model = f"ollama/{model_name}"
-            response = await acompletion(
-                model=model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are Anvaya, a knowledge assistant. Respond only with valid JSON arrays.",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                api_base=cfg.ai.api_base,
-                temperature=0.3,
-                max_tokens=2000,
-            )
-        else:
-            model = f"{provider}/{model_name}"
-            response = await acompletion(
-                model=model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are Anvaya, a knowledge assistant. Respond only with valid JSON arrays.",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                api_key=cfg.ai.api_key,
-                temperature=0.3,
-                max_tokens=2000,
-            )
+        response = await acompletion(
+            **litellm_kwargs(),
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are Anvaya, a knowledge assistant. Respond only with valid JSON arrays.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.3,
+            max_tokens=2000,
+        )
 
         answer_text = response.choices[0].message.content.strip()
 

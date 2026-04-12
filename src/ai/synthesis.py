@@ -6,7 +6,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.synthesis")
@@ -59,7 +59,6 @@ async def weekly_digest(date_from: str, date_to: str) -> dict:
     Returns:
         Dict with digest fields suitable for SynthesizeResponse.
     """
-    cfg = get_config()
     db = await get_db()
 
     # Fetch notes in the period
@@ -123,9 +122,8 @@ Format with markdown headers. Be concise but insightful."""
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {
                     "role": "system",
@@ -136,11 +134,6 @@ Format with markdown headers. Be concise but insightful."""
             "temperature": 0.5,
             "max_tokens": 2000,
         }
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
 
         response = await acompletion(**kwargs)
         digest_content = response.choices[0].message.content.strip()
@@ -184,7 +177,6 @@ async def instant_synthesis(object_ids: list[str], output_format: str = "summary
     Returns:
         Dict with title, content, format, source_count, source_ids.
     """
-    cfg = get_config()
     db = await get_db()
 
     if output_format not in VALID_FORMATS:
@@ -255,9 +247,8 @@ async def instant_synthesis(object_ids: list[str], output_format: str = "summary
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs: dict = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -265,11 +256,6 @@ async def instant_synthesis(object_ids: list[str], output_format: str = "summary
             "temperature": 0.5,
             "max_tokens": 2500,
         }
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
 
         response = await acompletion(**kwargs)
         content = response.choices[0].message.content.strip()

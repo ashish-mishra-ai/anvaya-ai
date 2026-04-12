@@ -7,7 +7,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.contradictions")
@@ -22,7 +22,6 @@ async def detect_contradictions(object_id: str) -> list[dict]:
 
     Returns list of contradictions with source_id, target_id, explanation.
     """
-    cfg = get_config()
     db = await get_db()
     now = datetime.now(UTC)
     now_str = now.strftime("%Y-%m-%d %H:%M:%S")
@@ -154,9 +153,6 @@ async def detect_contradictions(object_id: str) -> list[dict]:
     try:
         from litellm import acompletion
 
-        provider = cfg.ai.provider
-        model_name = cfg.ai.model
-
         for target in similar_objects:
             # Skip objects with very little content
             if len(target["content"].strip()) < 20:
@@ -180,36 +176,18 @@ If they don't contradict, set explanation to "no contradiction".
 Only flag genuine contradictions — not mere differences in topic or perspective."""
 
             try:
-                if provider == "ollama":
-                    model = f"ollama/{model_name}"
-                    response = await acompletion(
-                        model=model,
-                        messages=[
-                            {
-                                "role": "system",
-                                "content": "You are a precise fact-checker. Analyze texts for contradictions. Respond only with valid JSON.",
-                            },
-                            {"role": "user", "content": comparison_prompt},
-                        ],
-                        api_base=cfg.ai.api_base,
-                        temperature=0.1,
-                        max_tokens=500,
-                    )
-                else:
-                    model = f"{provider}/{model_name}"
-                    response = await acompletion(
-                        model=model,
-                        messages=[
-                            {
-                                "role": "system",
-                                "content": "You are a precise fact-checker. Analyze texts for contradictions. Respond only with valid JSON.",
-                            },
-                            {"role": "user", "content": comparison_prompt},
-                        ],
-                        api_key=cfg.ai.api_key,
-                        temperature=0.1,
-                        max_tokens=500,
-                    )
+                response = await acompletion(
+                    **litellm_kwargs(),
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": "You are a precise fact-checker. Analyze texts for contradictions. Respond only with valid JSON.",
+                        },
+                        {"role": "user", "content": comparison_prompt},
+                    ],
+                    temperature=0.1,
+                    max_tokens=500,
+                )
 
                 answer_text = response.choices[0].message.content.strip()
 
