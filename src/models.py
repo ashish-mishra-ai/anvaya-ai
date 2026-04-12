@@ -383,7 +383,7 @@ class TokenResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "0.3.1"
+    version: str = "0.3.2"
     database: str = "connected"
     embeddings: str = "ready"
 

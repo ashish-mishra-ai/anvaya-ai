@@ -1,6 +1,6 @@
 [project]
 name = "anvaya"
-version = "0.3.1"
+version = "0.3.2"
 description = "Your AI-Powered Second Brain — open-source, self-hostable, lightweight"
 readme = "README.md"
 license = {text = "Apache-2.0"}

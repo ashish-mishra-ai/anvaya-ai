@@ -11,10 +11,14 @@ auth:
   password: ""  # empty = no auth required
 
 ai:
-  provider: "ollama"          # ollama, openai, anthropic, bedrock, custom
-  model: "llama3.2"           # model name
-  api_base: "http://localhost:11434"  # for ollama/custom
-  api_key: ""                 # for openai/anthropic
+  provider: "ollama"          # ollama, openai, anthropic, bedrock, groq, gemini, openrouter, custom
+  model: "llama3.2"           # model name (for openrouter: include full model path, e.g. "openai/gpt-oss-20b:free")
+  api_base: "http://localhost:11434"  # for ollama/openrouter/custom
+  api_key: ""                 # for openai/anthropic/groq/gemini/openrouter
+
+# Environment variable overrides (take priority over this file):
+#   ANVAYA_AI_PROVIDER, ANVAYA_AI_MODEL, ANVAYA_AI_API_KEY,
+#   ANVAYA_AI_API_BASE, ANVAYA_AUTH_PASSWORD, ANVAYA_CORS_ORIGINS
 
 embeddings:
   provider: "local"           # local (ONNX), openai, ollama
@@ -31,5 +35,6 @@ features:
   meeting_intelligence: true
   weekly_digest: true
   digest_day: "sunday"
-  # LLM-assisted near-duplicate entity merge (sends short snippets to your configured LLM). Set false with cloud providers if you want no background egress from entity extraction.
+  # LLM-assisted near-duplicate entity merge (sends short snippets to your configured LLM).
+  # Set false with cloud providers if you want no background egress from entity extraction.
   entity_resolution_llm: true
