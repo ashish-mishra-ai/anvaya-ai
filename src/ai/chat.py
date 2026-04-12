@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 from src.models import ChatSource
 
@@ -26,7 +26,6 @@ async def chat(message: str, context_note_id: str | None = None) -> dict:
         Dict with 'answer' (str), 'sources' (list of ChatSource),
         and 'graph_hops' (int) indicating how many hops were used.
     """
-    cfg = get_config()
     db = await get_db()
 
     # Phase 1: Parse temporal expressions
@@ -182,13 +181,7 @@ When answering:
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
-        kwargs = {"model": model, "messages": messages, "temperature": 0.7, "max_tokens": 1500}
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
+        kwargs = {**litellm_kwargs(), "messages": messages, "temperature": 0.7, "max_tokens": 1500}
 
         response = await acompletion(**kwargs)
         answer = response.choices[0].message.content.strip()

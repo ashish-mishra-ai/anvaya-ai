@@ -7,7 +7,7 @@ import logging
 from difflib import SequenceMatcher
 from typing import Any
 
-from src.config import get_config
+from src.config import get_config, litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.entity_resolution")
@@ -24,13 +24,12 @@ async def _llm_same_entity(name_a: str, name_b: str, etype: str, ctx_a: str, ctx
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         prompt = f"""Are these two mentions the same real-world {etype}?
 A: "{name_a}" (context: {ctx_a[:200]})
 B: "{name_b}" (context: {ctx_b[:200]})
 Answer JSON only: {{"same": true or false}}"""
         kwargs: dict[str, Any] = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {"role": "system", "content": "You decide entity coreference. JSON only."},
                 {"role": "user", "content": prompt},
@@ -38,11 +37,6 @@ Answer JSON only: {{"same": true or false}}"""
             "temperature": 0.0,
             "max_tokens": 80,
         }
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
-
         response = await acompletion(**kwargs)
         raw = response.choices[0].message.content.strip()
         if "```" in raw:

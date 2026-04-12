@@ -125,3 +125,35 @@ def get_config() -> AppConfig:
 def reset_config() -> None:
     global _config
     _config = None
+
+
+def litellm_kwargs() -> dict:
+    """Build LiteLLM completion kwargs from the current config.
+
+    Returns a dict with ``model`` (properly prefixed for the provider),
+    ``api_base`` (when needed), and ``api_key`` (when set).  AI modules
+    should spread this into their ``litellm.acompletion(**kwargs)`` calls
+    instead of hand-building the model string.
+    """
+    cfg = get_config()
+    model = cfg.ai.model
+
+    # LiteLLM needs a provider prefix for routing.
+    # If the user already included a '/' it likely has the prefix (e.g.
+    # "ollama/qwen3:1.7b" or "openrouter/openai/gpt-oss-20b:free").
+    if "/" not in model:
+        model = f"{cfg.ai.provider}/{model}"
+    elif cfg.ai.provider == "openrouter" and not model.startswith("openrouter/"):
+        # e.g. model="openai/gpt-oss-20b:free" → "openrouter/openai/gpt-oss-20b:free"
+        model = f"openrouter/{model}"
+
+    kw: dict = {"model": model}
+
+    # api_base needed for ollama, openrouter, and custom providers
+    if cfg.ai.provider in ("ollama", "openrouter", "custom"):
+        kw["api_base"] = cfg.ai.api_base
+
+    if cfg.ai.api_key:
+        kw["api_key"] = cfg.ai.api_key
+
+    return kw

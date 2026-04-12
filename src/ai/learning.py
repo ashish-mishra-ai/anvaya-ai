@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.learning")
@@ -28,7 +28,6 @@ async def generate_learning_path(topic: str | None = None, tag: str | None = Non
         Dict with topic, mastered, intermediate, gaps, missing,
         recommended_path, source_count, and generated_at.
     """
-    cfg = get_config()
     db = await get_db()
 
     related_objects: list[dict] = []
@@ -176,9 +175,8 @@ Be concise but specific. Reference actual note titles where relevant."""
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs: dict = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -186,11 +184,6 @@ Be concise but specific. Reference actual note titles where relevant."""
             "temperature": 0.5,
             "max_tokens": 2000,
         }
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
 
         response = await acompletion(**kwargs)
         analysis = response.choices[0].message.content.strip()

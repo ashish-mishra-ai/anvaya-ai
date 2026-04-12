@@ -6,7 +6,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.style")
@@ -136,7 +136,6 @@ async def generate_in_style(prompt: str, context: str = "general", max_tokens: i
     Returns:
         Generated text in the user's style.
     """
-    cfg = get_config()
     await _ensure_table()
     db = await get_db()
 
@@ -183,9 +182,8 @@ async def generate_in_style(prompt: str, context: str = "general", max_tokens: i
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs: dict = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -193,11 +191,6 @@ async def generate_in_style(prompt: str, context: str = "general", max_tokens: i
             "temperature": 0.7,
             "max_tokens": max_tokens,
         }
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
 
         response = await acompletion(**kwargs)
         return response.choices[0].message.content.strip()

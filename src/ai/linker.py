@@ -7,7 +7,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import get_config, litellm_kwargs
 from src.database import get_db
 from src.utils.vectors import batch_cosine_similarity, blob_to_vector
 
@@ -30,8 +30,6 @@ async def _llm_explain(
 
     Returns (explanation, connection_type). Falls back to heuristic on failure.
     """
-    cfg = get_config()
-
     # Truncate content to save tokens — first 300 chars is enough for small models
     src_summary = source_content[:300].strip()
     tgt_summary = target_content[:300].strip()
@@ -45,9 +43,8 @@ Note B: "{target_title}"
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {"role": "system", "content": CONNECTION_PROMPT},
                 {"role": "user", "content": user_msg},
@@ -55,11 +52,6 @@ Note B: "{target_title}"
             "temperature": 0.1,
             "max_tokens": 100,
         }
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
 
         response = await acompletion(**kwargs)
         raw = response.choices[0].message.content.strip()

@@ -13,7 +13,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.entities")
@@ -48,7 +48,6 @@ async def extract_entities(note_id: str) -> list[dict]:
 
     Returns list of dicts: [{name, type, context, note_id}]
     """
-    cfg = get_config()
     db = await get_db()
 
     # Fetch note
@@ -67,9 +66,8 @@ async def extract_entities(note_id: str) -> list[dict]:
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {
                     "role": "system",
@@ -80,11 +78,6 @@ async def extract_entities(note_id: str) -> list[dict]:
             "temperature": 0.1,
             "max_tokens": 800,
         }
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
 
         response = await acompletion(**kwargs)
         raw = response.choices[0].message.content.strip()

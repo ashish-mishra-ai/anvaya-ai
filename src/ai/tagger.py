@@ -6,7 +6,7 @@ import json
 import logging
 import uuid
 
-from src.config import get_config
+from src.config import get_config, litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.tagger")
@@ -42,9 +42,8 @@ async def auto_tag(note_id: str) -> list[str]:
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {
                     "role": "system",
@@ -58,11 +57,6 @@ async def auto_tag(note_id: str) -> list[str]:
             "temperature": 0.3,
             "max_tokens": 200,
         }
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
 
         response = await acompletion(**kwargs)
         raw = response.choices[0].message.content.strip()

@@ -7,7 +7,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import get_config, litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.meeting")
@@ -58,9 +58,8 @@ async def extract_meeting_data(note_id: str) -> dict:
     try:
         from litellm import acompletion
 
-        model = cfg.ai.model if "/" in cfg.ai.model else f"{cfg.ai.provider}/{cfg.ai.model}"
         kwargs = {
-            "model": model,
+            **litellm_kwargs(),
             "messages": [
                 {"role": "system", "content": EXTRACTION_PROMPT},
                 {"role": "user", "content": f"Meeting: {title}\n\n{content}"},
@@ -68,11 +67,6 @@ async def extract_meeting_data(note_id: str) -> dict:
             "temperature": 0.2,
             "max_tokens": 1000,
         }
-
-        if cfg.ai.provider == "ollama":
-            kwargs["api_base"] = cfg.ai.api_base
-        elif cfg.ai.api_key:
-            kwargs["api_key"] = cfg.ai.api_key
 
         response = await acompletion(**kwargs)
         raw = response.choices[0].message.content.strip()

@@ -8,7 +8,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from src.config import get_config
+from src.config import litellm_kwargs
 from src.database import get_db
 
 logger = logging.getLogger("anvaya.ai.meeting_prep")
@@ -26,7 +26,6 @@ async def generate_meeting_prep(meeting_id: str) -> dict:
     Synthesizes suggested talking points via LLM.
     Stores result as a digest (type='meeting_prep').
     """
-    cfg = get_config()
     db = await get_db()
     now = datetime.now(UTC)
 
@@ -318,39 +317,18 @@ Be concise, practical, and insightful. Use markdown formatting."""
     try:
         from litellm import acompletion
 
-        provider = cfg.ai.provider
-        model_name = cfg.ai.model
-
-        if provider == "ollama":
-            model = f"ollama/{model_name}"
-            response = await acompletion(
-                model=model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are Anvaya, a helpful personal knowledge assistant specializing in meeting preparation.",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                api_base=cfg.ai.api_base,
-                temperature=0.5,
-                max_tokens=2000,
-            )
-        else:
-            model = f"{provider}/{model_name}"
-            response = await acompletion(
-                model=model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are Anvaya, a helpful personal knowledge assistant specializing in meeting preparation.",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                api_key=cfg.ai.api_key,
-                temperature=0.5,
-                max_tokens=2000,
-            )
+        response = await acompletion(
+            **litellm_kwargs(),
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are Anvaya, a helpful personal knowledge assistant specializing in meeting preparation.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.5,
+            max_tokens=2000,
+        )
 
         prep_content = response.choices[0].message.content.strip()
     except Exception as e:
