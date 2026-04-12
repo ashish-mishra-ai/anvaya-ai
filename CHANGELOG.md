@@ -7,24 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Security
-- **MCP SSE** — optional **`ANVAYA_MCP_TOKEN`** (Bearer) on SSE; refuse binding to **`0.0.0.0`** / **`::`** without a token unless **`ANVAYA_MCP_INSECURE_PUBLIC_BIND=1`**.
-- **Entity resolution** — **`features.entity_resolution_llm`** / **`ANVAYA_ENTITY_RESOLUTION_LLM`** to disable LLM calls for dedupe (avoids background note snippets to cloud LLMs when off).
-- **Meeting transcribe** — **`ANVAYA_MEETING_MAX_UPLOAD_BYTES`** (default 25 MiB) with chunked reads.
-- **Telegram/Discord bridge** — generic user-facing errors; **`ANVAYA_BRIDGE_VERBOSE_ERRORS=1`** for raw exceptions.
+## [0.3.2] - 2026-04-12
 
 ### Added
-- **Docker images** — install **`anvaya[meeting]`** (faster-whisper) at build time; **ffmpeg** in the runtime image; **`HF_HOME`** / **`XDG_CACHE_HOME`** under `/app/data` so Whisper weights cache on the volume (compatible with read-only root in compose). Compose: **`anvaya` memory limit 2G** for STT headroom.
-- **Chat** — microphone recording (**MediaRecorder**), separate **paperclip** file upload, same `/api/v1/meeting/transcribe` pipeline.
-- **Telegram / Discord bridge** — **voice messages** (Telegram) and **audio attachments** (Discord) POST to the API transcribe endpoint.
+- **OpenRouter support** — 27+ free models (e.g. `openai/gpt-oss-20b:free`, `google/gemma-4-27b`) via `ANVAYA_AI_PROVIDER=openrouter`.
+- **Google AI (Gemini) support** — `ANVAYA_AI_PROVIDER=gemini` with models like `gemini-2.5-flash` on the free tier.
+- **`ANVAYA_AI_API_BASE` env var** — configure custom LLM endpoints from Docker without editing config.yaml.
+- **`ANVAYA_CORS_ORIGINS` env var** — set CORS origins via environment.
+- **`litellm_kwargs()` helper** — centralized LiteLLM model/auth in `config.py`; all 15 AI modules use it.
 
 ### Changed
-- **`src/api/meeting.py`** — cache one **WhisperModel** instance; run **`asyncio.to_thread`** for transcription so the event loop stays responsive.
+- **LLM provider table** in README — reordered with free tiers first (Ollama, Google AI, OpenRouter, Groq) before paid (OpenAI, Anthropic, Bedrock).
+- **config.yaml.example** — documents all supported providers and env var overrides.
+- **SHA-pinned actions** count corrected: 90 → 102.
 
 ### Fixed
-- **Makefile** — `make test` no longer enforces an 80% coverage floor (misaligned with current ~55% and caused local/CI mismatch; CI never used `--cov-fail-under`).
-- **Docs** — `CONTRIBUTING.md` repo URLs; `SECURITY.md` supported versions and SCA wording; `docs/SECURITY_AND_SUPPLY_CHAIN.md` metrics and `v0.3.1` verify examples; `web/README.md` replaced Vite boilerplate with Anvaya-specific pointers.
-- **Contacts** — `SECURITY.md` uses **ashish.mishra.ai+security@icloud.com** for vulnerability reports; `CODE_OF_CONDUCT.md` uses **ashish.mishra.ai+conduct@icloud.com** for enforcement (replacing unverified `anvaya.dev` addresses; both deliver to the same iCloud mailbox for filtering).
+- **Docker + external Ollama** — `ANVAYA_AI_API_BASE` was ignored; container always connected to `localhost:11434` (unreachable from inside Docker). Now properly reads env var.
+- **OpenRouter model routing** — `openrouter/` prefix was never prepended; `api_base` was only passed for Ollama. All LiteLLM-compatible providers now work.
+
+### Removed
+- Duplicated model-string + provider-detection logic in 15 AI modules (net −138 lines).
 
 ## [0.3.1] - 2026-04-11
 

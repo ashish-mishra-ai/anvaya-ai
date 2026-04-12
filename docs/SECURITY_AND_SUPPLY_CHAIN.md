@@ -20,7 +20,7 @@
 Every layer of the build and release process is hardened against supply chain attacks:
 
 **Build Integrity**
-- All 90 GitHub Actions references are **pinned to commit SHAs**, not mutable version tags. This prevents attacks where a compromised upstream action pushes malicious code through a tag update.
+- All 102 GitHub Actions references are **pinned to commit SHAs**, not mutable version tags. This prevents attacks where a compromised upstream action pushes malicious code through a tag update.
 - [StepSecurity Harden Runner](https://github.com/step-security/harden-runner) runs on every CI job, auditing all outbound network calls. Unexpected egress is flagged.
 - [Dependabot](https://docs.github.com/en/code-security/dependabot) monitors 4 ecosystems (pip, npm, GitHub Actions, Docker) for vulnerable dependencies and opens automated PRs.
 

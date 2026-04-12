@@ -106,10 +106,12 @@ Anvaya defaults to **Ollama** — free, local, fully private. Switch providers v
 | Provider | Config |
 |----------|--------|
 | **Ollama** (default) | `ANVAYA_AI_PROVIDER=ollama` · `ANVAYA_AI_MODEL=qwen3:1.7b` |
+| Google AI (free) | `ANVAYA_AI_PROVIDER=gemini` · `ANVAYA_AI_MODEL=gemini-2.5-flash` · `ANVAYA_AI_API_KEY=AIza...` |
+| OpenRouter (free) | `ANVAYA_AI_PROVIDER=openrouter` · `ANVAYA_AI_MODEL=openai/gpt-oss-20b:free` · `ANVAYA_AI_API_KEY=sk-or-...` · `ANVAYA_AI_API_BASE=https://openrouter.ai/api/v1` |
+| Groq (free) | `ANVAYA_AI_PROVIDER=groq` · `ANVAYA_AI_MODEL=llama-3.1-8b-instant` · `ANVAYA_AI_API_KEY=gsk_...` |
 | OpenAI | `ANVAYA_AI_PROVIDER=openai` · `ANVAYA_AI_MODEL=gpt-4o-mini` · `ANVAYA_AI_API_KEY=sk-...` |
 | Anthropic | `ANVAYA_AI_PROVIDER=anthropic` · `ANVAYA_AI_MODEL=claude-3-haiku` · `ANVAYA_AI_API_KEY=sk-ant-...` |
 | AWS Bedrock | `ANVAYA_AI_PROVIDER=bedrock` · `ANVAYA_AI_MODEL=us.anthropic.claude-3-5-haiku-20241022-v1:0` |
-| Groq | `ANVAYA_AI_PROVIDER=groq` · `ANVAYA_AI_MODEL=llama-3.1-8b-instant` · `ANVAYA_AI_API_KEY=gsk_...` |
 
 > **Note:** Embeddings always run locally via ONNX regardless of LLM choice. Your notes never leave your machine for search.
 
@@ -181,7 +183,7 @@ flowchart LR
 | **Backend** | Python 3.12 + FastAPI | Async, fully typed, ~66 REST endpoints across 16 API modules |
 | **Database** | SQLite + FTS5 + sqlite-vec | Zero-config, embedded: BM25, ANN vectors, and graph in one file |
 | **Embeddings** | ONNX `all-MiniLM-L6-v2` | 30MB, CPU-only, always local — no PyTorch, no GPU required |
-| **LLM** | LiteLLM gateway | One interface to Ollama, OpenAI, Anthropic, AWS Bedrock, Groq |
+| **LLM** | LiteLLM gateway | One interface to Ollama, OpenAI, Anthropic, AWS Bedrock, Groq, Google AI, OpenRouter |
 | **Frontend** | React 19 + TypeScript + Tailwind v4 | 7 pages, 11 components, force-directed knowledge graph visualization |
 | **Build** | Vite | Sub-second HMR, optimized production bundles |
 | **AI Engine** | 28 Python modules under `src/ai/` (excluding `__init__.py`) | Hybrid retrieval, graph RAG, **CRAG** gating, entity extraction + **resolution**, temporal parsing, communities, cognitive memory, compounding, meeting intelligence, weekly digest, blind spots, contradictions, optional traces |
@@ -249,7 +251,7 @@ Set **`ANVAYA_OBSERVABILITY=1`** to append structured JSON lines to **`data/obse
 ## Local-first privacy guardrails
 
 - **Embeddings** run on-device (ONNX MiniLM); note text for search is never sent to a cloud embedding API unless you explicitly switch `embeddings.provider` in config.
-- **Hybrid retrieval** scores happen locally; only chat *synthesis* calls your configured LLM (Ollama, OpenAI, Bedrock, etc.).
+- **Hybrid retrieval** scores happen locally; only chat *synthesis* calls your configured LLM (Ollama, OpenAI, Bedrock, Google AI, OpenRouter, etc.).
 - **Sanitization before the LLM**: chat prompts use truncated note excerpts and graph edge explanations — not your full database. When the **upcoming** Telegram/Discord bridge ships, run it over HTTPS tunnels and **never** disable the user-ID whitelist on production accounts.
 - **No product telemetry** in the server; observability is **opt-in** and writes only to paths you control.
 
@@ -328,7 +330,7 @@ Set **`ANVAYA_OBSERVABILITY=1`** to append structured JSON lines to **`data/obse
 
 ## Security
 
-Every commit runs through a **14-job CI pipeline** covering code quality, SAST, SCA, container scanning, and license compliance. Released images are signed with cosign/Sigstore and include SLSA Build Level 3 provenance via GitHub artifact attestations. All 90 GitHub Actions references are pinned to commit SHAs.
+Every commit runs through a **14-job CI pipeline** covering code quality, SAST, SCA, container scanning, and license compliance. Released images are signed with cosign/Sigstore and include SLSA Build Level 3 provenance via GitHub artifact attestations. All 102 GitHub Actions references are pinned to commit SHAs.
 
 For the full breakdown of our CI pipeline, supply chain security measures, release pipeline, and testing strategy, see **[Security & Supply Chain](docs/SECURITY_AND_SUPPLY_CHAIN.md)**.
 
