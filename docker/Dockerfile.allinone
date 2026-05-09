@@ -31,7 +31,7 @@ for f in ['model.onnx', 'tokenizer.json', 'config.json', 'special_tokens_map.jso
 "
 
 # Stage 4: All-in-One runtime
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 # Avoid interactive prompts
 ENV DEBIAN_FRONTEND=noninteractive
